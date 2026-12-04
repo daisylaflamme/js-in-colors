@@ -143,6 +143,10 @@ nav {
     color: var(--color-variable-text);
     font-weight: var(--font-weight-heavy);
   }
+
+  .theme {
+    margin-block-start: var(--space-3);
+  }
 }
 
 // Phone overlay (mockup 14): no subtitles, current item says "· you are here" inline.

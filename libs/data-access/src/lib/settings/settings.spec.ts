@@ -12,8 +12,10 @@ import {
 import {
   initialSettings,
   nextTextSize,
+  nextTheme,
   selectCalmMotion,
   selectTextSize,
+  selectTheme,
   SettingsActions,
   settingsFeature,
   type SettingsState,
@@ -24,14 +26,14 @@ describe('settings reducer', () => {
 
   it('toggles calm motion and sets the text size', () => {
     let state = reduce(undefined, SettingsActions.calmMotionToggled());
-    expect(state).toEqual({ calmMotion: true, textSize: 'normal' });
+    expect(state).toEqual({ calmMotion: true, textSize: 'normal', theme: 'auto' });
     state = reduce(state, SettingsActions.textSizeChanged({ textSize: 'larger' }));
     expect(state.textSize).toBe('larger');
     expect(reduce(state, SettingsActions.calmMotionToggled()).calmMotion).toBe(false);
   });
 
   it('replaces everything when settings are loaded', () => {
-    const settings: SettingsState = { calmMotion: true, textSize: 'large' };
+    const settings: SettingsState = { calmMotion: true, textSize: 'large', theme: 'dark' };
     expect(reduce(initialSettings, SettingsActions.loaded({ settings }))).toEqual(settings);
   });
 
@@ -40,23 +42,33 @@ describe('settings reducer', () => {
     expect(nextTextSize('large')).toBe('larger');
     expect(nextTextSize('larger')).toBe('normal');
   });
+
+  it('sets the theme and cycles it auto → light → dark → high contrast → auto', () => {
+    expect(reduce(undefined, SettingsActions.themeChanged({ theme: 'dark' })).theme).toBe('dark');
+    expect(nextTheme('auto')).toBe('light');
+    expect(nextTheme('light')).toBe('dark');
+    expect(nextTheme('dark')).toBe('high-contrast');
+    expect(nextTheme('high-contrast')).toBe('auto');
+  });
 });
 
 describe('settings storage', () => {
   it('falls back to the defaults for missing or broken values', () => {
     expect(parseSettings(null)).toEqual(initialSettings);
-    expect(parseSettings({ calmMotion: 'yes', textSize: 'huge' })).toEqual(initialSettings);
+    expect(parseSettings({ calmMotion: 'yes', textSize: 'huge', theme: 'neon' })).toEqual(initialSettings);
     expect(parseSettings({ calmMotion: true, textSize: 'larger' })).toEqual({
       calmMotion: true,
       textSize: 'larger',
+      theme: 'auto',
     });
+    expect(parseSettings({ theme: 'high-contrast' }).theme).toBe('high-contrast');
   });
 
   it('round-trips through localStorage and survives bad JSON or blocked storage', () => {
     localStorage.clear();
     const storage = localSettingsStorage(localStorage);
-    storage.write({ calmMotion: true, textSize: 'large' });
-    expect(storage.read()).toEqual({ calmMotion: true, textSize: 'large' });
+    storage.write({ calmMotion: true, textSize: 'large', theme: 'dark' });
+    expect(storage.read()).toEqual({ calmMotion: true, textSize: 'large', theme: 'dark' });
 
     localStorage.setItem(SETTINGS_KEY, '{oops');
     expect(storage.read()).toEqual(initialSettings);
@@ -89,14 +101,17 @@ describe('settings effects', () => {
   afterEach(() => {
     document.documentElement.removeAttribute('data-motion');
     document.documentElement.removeAttribute('data-text-size');
+    document.documentElement.removeAttribute('data-theme');
   });
 
   it('loads saved settings on start and applies them to <html>', () => {
-    const { store, root, written } = setup({ calmMotion: true, textSize: 'larger' });
+    const { store, root, written } = setup({ calmMotion: true, textSize: 'larger', theme: 'dark' });
     expect(store.selectSignal(selectCalmMotion)()).toBe(true);
     expect(store.selectSignal(selectTextSize)()).toBe('larger');
     expect(root.getAttribute('data-motion')).toBe('calm');
     expect(root.getAttribute('data-text-size')).toBe('larger');
+    expect(store.selectSignal(selectTheme)()).toBe('dark');
+    expect(root.getAttribute('data-theme')).toBe('dark');
     expect(written).toEqual([]); // loading does not write back
   });
 
@@ -115,10 +130,20 @@ describe('settings effects', () => {
     expect(root.hasAttribute('data-motion')).toBe(false);
     expect(root.hasAttribute('data-text-size')).toBe(false);
     expect(written).toEqual([
-      { calmMotion: true, textSize: 'normal' },
-      { calmMotion: true, textSize: 'large' },
-      { calmMotion: false, textSize: 'large' },
-      { calmMotion: false, textSize: 'normal' },
+      { calmMotion: true, textSize: 'normal', theme: 'auto' },
+      { calmMotion: true, textSize: 'large', theme: 'auto' },
+      { calmMotion: false, textSize: 'large', theme: 'auto' },
+      { calmMotion: false, textSize: 'normal', theme: 'auto' },
     ]);
+  });
+
+  it('puts an explicit theme on <html> and removes it for auto', () => {
+    const { store, root, written } = setup(initialSettings);
+    expect(root.hasAttribute('data-theme')).toBe(false);
+    store.dispatch(SettingsActions.themeChanged({ theme: 'high-contrast' }));
+    expect(root.getAttribute('data-theme')).toBe('high-contrast');
+    store.dispatch(SettingsActions.themeChanged({ theme: 'auto' }));
+    expect(root.hasAttribute('data-theme')).toBe(false);
+    expect(written.map((s) => s.theme)).toEqual(['high-contrast', 'auto']);
   });
 });

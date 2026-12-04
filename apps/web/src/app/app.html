@@ -9,6 +9,8 @@
       [lessons]="menuItems()"
       [currentId]="currentLessonId()"
       [resumeCode]="course.resumeCode()"
+      [themeWord]="themeWord()"
+      (themeCycled)="cycleTheme()"
     />
   } @else {
     <jic-overlay-panel
@@ -24,10 +26,12 @@
           [lessons]="menuItems()"
           [currentId]="currentLessonId()"
           [resumeCode]="course.resumeCode()"
+          [themeWord]="themeWord()"
           [closable]="true"
           [compact]="compactMenu()"
           (closeRequested)="shell.closeOverlayMenu()"
           (lessonChosen)="shell.closeOverlayMenu()"
+          (themeCycled)="cycleTheme()"
         />
       }
     </jic-overlay-panel>

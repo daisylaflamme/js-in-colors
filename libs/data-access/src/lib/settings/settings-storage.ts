@@ -1,7 +1,14 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, InjectionToken } from '@angular/core';
 import { browserLocalStorage } from '../browser-storage';
-import { initialSettings, type SettingsState, TEXT_SIZES, type TextSize } from './settings.feature';
+import {
+  initialSettings,
+  type SettingsState,
+  TEXT_SIZES,
+  type TextSize,
+  type Theme,
+  THEMES,
+} from './settings.feature';
 
 export const SETTINGS_KEY = 'jic.settings';
 
@@ -19,10 +26,11 @@ export const SETTINGS_STORAGE = new InjectionToken<SettingsStorage>('SettingsSto
 /** Anything readable becomes valid settings; unknown or broken values fall back to the defaults. */
 export function parseSettings(data: unknown): SettingsState {
   if (typeof data !== 'object' || data === null) return initialSettings;
-  const { calmMotion, textSize } = data as Partial<Record<keyof SettingsState, unknown>>;
+  const { calmMotion, textSize, theme } = data as Partial<Record<keyof SettingsState, unknown>>;
   return {
     calmMotion: typeof calmMotion === 'boolean' ? calmMotion : initialSettings.calmMotion,
     textSize: TEXT_SIZES.includes(textSize as TextSize) ? (textSize as TextSize) : initialSettings.textSize,
+    theme: THEMES.includes(theme as Theme) ? (theme as Theme) : initialSettings.theme,
   };
 }
 

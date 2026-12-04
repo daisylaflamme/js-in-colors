@@ -39,7 +39,7 @@ const LESSONS: LessonMenuItem[] = [
 
 describe('LessonMenuComponent', () => {
   async function setup(
-    inputs: Partial<Record<'currentId' | 'resumeCode' | 'closable' | 'compact', unknown>> = {},
+    inputs: Partial<Record<'currentId' | 'resumeCode' | 'themeWord' | 'closable' | 'compact', unknown>> = {},
   ) {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(LessonMenuComponent);
@@ -93,5 +93,25 @@ describe('LessonMenuComponent', () => {
   it('shows the resume code', async () => {
     const { el } = await setup({ resumeCode: 'blue-fox-42' });
     expect(el.querySelector('.code')?.textContent).toBe('blue-fox-42');
+  });
+
+  it('shows the Theme button only when given a word, and asks for the next theme', async () => {
+    const { el: plain } = await setup();
+    expect(plain.querySelector('button[jic-setting-toggle]')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const { fixture, el } = await setup({ themeWord: 'Dark' });
+    const cycled = vi.fn();
+    fixture.componentInstance.themeCycled.subscribe(cycled);
+    const button = el.querySelector<HTMLButtonElement>('aside button[jic-setting-toggle]');
+    expect(button?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Theme: Dark');
+    expect(button?.type).toBe('button');
+    const status = el.querySelector('aside [role="status"]');
+    expect(status?.textContent?.trim()).toBe(''); // nothing announced on first render
+    button?.click();
+    expect(cycled).toHaveBeenCalledOnce();
+    fixture.componentRef.setInput('themeWord', 'High contrast');
+    await fixture.whenStable();
+    expect(status?.textContent?.trim()).toBe('Theme: High contrast');
   });
 });

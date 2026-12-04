@@ -78,4 +78,19 @@
       Resume code: <span class="code">{{ code }}</span>
     }
   </p>
+  @if (themeWord(); as word) {
+    <button
+      type="button"
+      jic-setting-toggle
+      class="theme"
+      label="Theme"
+      [value]="word"
+      (click)="cycleTheme()"
+    ></button>
+    <p class="u-visually-hidden" role="status">
+      @if (themePressed()) {
+        Theme: {{ word }}
+      }
+    </p>
+  }
 </aside>
