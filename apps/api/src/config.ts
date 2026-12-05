@@ -15,6 +15,8 @@ export interface ApiConfig {
   readonly progressDbPath: string;
   readonly syncLookups: Limits;
   readonly syncSaves: Limits;
+  /** New codes: strict, so nobody can use up the codes (about 92,000). */
+  readonly syncClaims: Limits;
 }
 
 export interface Limits {
@@ -33,6 +35,7 @@ const DEFAULTS = {
   progressDbPath: 'apps/api/data/progress.db',
   syncLookups: { perMinute: 5, perDay: 30, dailyCap: 2_000 },
   syncSaves: { perMinute: 30, perDay: 1_000, dailyCap: 50_000 },
+  syncClaims: { perMinute: 3, perDay: 20, dailyCap: 500 },
 };
 
 function count(value: string | undefined, fallback: number): number {
@@ -61,6 +64,11 @@ export function readConfig(env: Record<string, string | undefined>): ApiConfig {
       perMinute: count(env['SYNC_SAVES_PER_MINUTE'], DEFAULTS.syncSaves.perMinute),
       perDay: count(env['SYNC_SAVES_PER_DAY'], DEFAULTS.syncSaves.perDay),
       dailyCap: DEFAULTS.syncSaves.dailyCap,
+    },
+    syncClaims: {
+      perMinute: count(env['SYNC_CLAIMS_PER_MINUTE'], DEFAULTS.syncClaims.perMinute),
+      perDay: count(env['SYNC_CLAIMS_PER_DAY'], DEFAULTS.syncClaims.perDay),
+      dailyCap: DEFAULTS.syncClaims.dailyCap,
     },
   };
 }

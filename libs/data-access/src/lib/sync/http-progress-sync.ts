@@ -5,12 +5,13 @@ import {
   makeEnvironmentProviders,
   provideEnvironmentInitializer,
 } from '@angular/core';
-import { parseSyncedProgress, type SyncedProgress } from '@jic/shared';
+import { isResumeCode, parseSyncedProgress, type SyncedProgress } from '@jic/shared';
 import {
   PROGRESS_SYNC,
   type ProgressSync,
   type SyncLoadResult,
   SyncRestingError,
+  SyncUnknownCodeError,
 } from '../progress/progress-sync';
 import { ProgressAutosave } from './progress-autosave';
 
@@ -29,6 +30,13 @@ export const SYNC_FETCH = new InjectionToken<typeof fetch>('SyncFetch', {
 /** The progress server over HTTP (apps/api, ADR 0018). Never throws on load; save rejects on failure. */
 export function httpProgressSync(url: string, doFetch: typeof fetch): ProgressSync {
   const at = (code: string) => `${url}/${encodeURIComponent(code)}`;
+  const post = (to: string, progress: SyncedProgress) =>
+    doFetch(to, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // Lesson ids only, whatever else the object carries.
+      body: JSON.stringify({ finishedIds: progress.finishedIds, lastLessonId: progress.lastLessonId }),
+    });
   return {
     async load(code): Promise<SyncLoadResult> {
       try {
@@ -45,13 +53,18 @@ export function httpProgressSync(url: string, doFetch: typeof fetch): ProgressSy
         return { kind: 'offline' };
       }
     },
-    async save(code, progress: SyncedProgress) {
-      const response = await doFetch(at(code), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ finishedIds: progress.finishedIds, lastLessonId: progress.lastLessonId }),
-      });
+    async claim(progress) {
+      const response = await post(url, progress);
       if (response.status === 429) throw new SyncRestingError();
+      if (response.status !== 201) throw new Error(`No code issued (${response.status}).`);
+      const code = ((await response.json()) as { code?: unknown } | null)?.code;
+      if (!isResumeCode(code)) throw new Error('The server sent something that is not a code.');
+      return code;
+    },
+    async save(code, progress) {
+      const response = await post(at(code), progress);
+      if (response.status === 429) throw new SyncRestingError();
+      if (response.status === 404) throw new SyncUnknownCodeError();
       if (!response.ok) throw new Error(`Progress not saved (${response.status}).`);
     },
   };

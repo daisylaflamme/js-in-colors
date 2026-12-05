@@ -8,15 +8,28 @@ import { pressEnter, tabTo } from '../support/keyboard';
 
 const describeLive = Cypress.env('chatMode') === 'live' ? describe : describe.skip;
 
-const visitWithProgress = (finishedIds: string[]) =>
+/** Progress on this device; `codeOnServer` says whether the server issued its code (ADR 0018). */
+const visitWithProgress = (finishedIds: string[], codeOnServer = true) =>
   cy.visit('/', {
     onBeforeLoad(win) {
       win.localStorage.setItem(
         'jic.progress',
-        JSON.stringify({ v: 1, resumeCode: 'brave-otter-37', finishedIds, lastLessonId: 'hello' }),
+        JSON.stringify({
+          v: 1,
+          resumeCode: 'brave-otter-37',
+          finishedIds,
+          lastLessonId: 'hello',
+          codeOnServer,
+        }),
       );
     },
   });
+
+/** Autosave runs on every visit: answer it unless a test says otherwise (later intercepts win). */
+beforeEach(() => {
+  cy.intercept('POST', '/api/progress/*', { statusCode: 204 });
+  cy.intercept('POST', '/api/progress', { statusCode: 201, body: { code: 'gold-yak-55' } });
+});
 
 const dialog = () => cy.get('jic-resume-code-dialog dialog');
 
@@ -26,6 +39,29 @@ for (const vp of [
 ] as const) {
   describeLive(`resume-code sync (${vp.name})`, () => {
     beforeEach(() => cy.viewport(vp.width, vp.height));
+
+    it('shows no code until the server issues one, then the code it issued', () => {
+      cy.intercept('POST', '/api/progress', {
+        statusCode: 201,
+        body: { code: 'gold-yak-55' },
+        delay: 800,
+      }).as('claim');
+      visitWithProgress(['hello'], false);
+      // The code made on this device is only a label until the first save: it is never shown.
+      cy.get('jic-resume-code-pill code').should('have.text', 'Not saved online yet');
+      cy.get('jic-resume-code-pill button').should('not.be.visible');
+      cy.checkPageA11y();
+
+      cy.wait('@claim')
+        .its('request.body')
+        .should('deep.equal', { finishedIds: ['hello'], lastLessonId: 'hello' });
+      cy.get('jic-resume-code-pill code').should('have.text', 'gold-yak-55');
+      cy.get('jic-resume-code-pill button').should('be.visible');
+      cy.window().then((win) => {
+        const saved = JSON.parse(win.localStorage.getItem('jic.progress') ?? '{}') as Record<string, unknown>;
+        expect(saved).to.include({ resumeCode: 'gold-yak-55', codeOnServer: true });
+      });
+    });
 
     it('brings progress back with the keyboard, keeps this device’s, and saves the result', () => {
       cy.intercept('GET', '/api/progress/blue-fox-42', {

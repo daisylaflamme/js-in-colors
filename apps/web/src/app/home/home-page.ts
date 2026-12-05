@@ -82,6 +82,15 @@ export class HomePage {
   private readonly theme = this.store.selectSignal(selectTheme);
   protected readonly themeWord = computed(() => THEME_WORDS[this.theme()]);
   protected readonly copyState = signal<CopyState>('idle');
+  /**
+   * Where the server issues codes (ADR 0018) and this device has none from it yet: the pill says
+   * when one comes. Empty while prerendering (no code at all), so the HTML stays the same.
+   */
+  protected readonly codePending = computed(() => {
+    if (!this.course.resumeCode() || this.course.shownResumeCode()) return '';
+    // Lessons done but no code yet: the server could not be reached or asked to wait.
+    return this.course.isNewVisitor() ? 'Comes after your first lesson' : 'Not saved online yet';
+  });
   /** "Use my code" (ADR 0018): the dialog, and how the last try went. */
   protected readonly restoreOpen = signal(false);
   protected readonly restoreStatus = signal<ResumeCodeStatus>('idle');
@@ -177,7 +186,7 @@ export class HomePage {
     try {
       const clipboard = this.window?.navigator.clipboard;
       if (!clipboard) throw new Error('No clipboard');
-      await clipboard.writeText(this.course.resumeCode());
+      await clipboard.writeText(this.course.shownResumeCode());
       this.copyState.set('copied');
     } catch {
       this.copyState.set('failed');

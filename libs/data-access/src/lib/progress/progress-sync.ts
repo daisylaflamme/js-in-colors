@@ -13,8 +13,14 @@ export type SyncLoadResult =
 export interface ProgressSync {
   load(code: string): Promise<SyncLoadResult>;
   /**
+   * Saves a device's first progress and resolves with the new code the server issued for it
+   * (only the server makes codes, so no two devices share one). Rejects like `save`.
+   */
+  claim(progress: SyncedProgress): Promise<string>;
+  /**
    * Adds this progress to what the server keeps under `code`. Rejects when it could not; with a
-   * SyncRestingError when the server asked to wait (do not retry that).
+   * SyncRestingError when the server asked to wait (do not retry that), and with a
+   * SyncUnknownCodeError when the server has no such code (claim a new one).
    */
   save(code: string, progress: SyncedProgress): Promise<void>;
 }
@@ -23,6 +29,13 @@ export interface ProgressSync {
 export class SyncRestingError extends Error {
   constructor() {
     super('The progress server asked to wait.');
+  }
+}
+
+/** The server has no such code (forgotten after a year unused): the device needs a new one. */
+export class SyncUnknownCodeError extends Error {
+  constructor() {
+    super('The progress server does not know this code.');
   }
 }
 

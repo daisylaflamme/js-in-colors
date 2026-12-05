@@ -2,6 +2,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { mergeSyncedProgress, parseSyncedProgress, type SyncedProgress } from '@jic/shared';
 import type { ProgressRepository } from './repository';
 
+/** How many fresh codes `create` tries before saying no code is free. */
+const CREATE_ATTEMPTS = 20;
+
 interface Row {
   readonly finished: string;
   readonly last: string | null;
@@ -44,18 +47,36 @@ export class SqliteProgressRepository implements ProgressRepository {
     return parseSyncedProgress({ finishedIds, lastLessonId: row.last });
   }
 
-  merge(code: string, progress: SyncedProgress): SyncedProgress {
+  create(progress: SyncedProgress, makeCode: () => string): string | null {
+    const insert = this.db.prepare(
+      `INSERT INTO progress (code, finished, last, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(code) DO NOTHING`,
+    );
+    for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
+      const code = makeCode();
+      const { changes } = insert.run(
+        code,
+        JSON.stringify(progress.finishedIds),
+        progress.lastLessonId,
+        this.now(),
+      );
+      if (Number(changes) === 1) return code;
+    }
+    return null;
+  }
+
+  merge(code: string, progress: SyncedProgress): SyncedProgress | null {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const saved = this.get(code);
-      const merged = saved ? mergeSyncedProgress(saved, progress) : progress;
+      if (!saved) {
+        this.db.exec('ROLLBACK');
+        return null;
+      }
+      const merged = mergeSyncedProgress(saved, progress);
       this.db
-        .prepare(
-          `INSERT INTO progress (code, finished, last, updated_at) VALUES (?, ?, ?, ?)
-           ON CONFLICT(code) DO UPDATE SET finished = excluded.finished, last = excluded.last,
-           updated_at = excluded.updated_at`,
-        )
-        .run(code, JSON.stringify(merged.finishedIds), merged.lastLessonId, this.now());
+        .prepare('UPDATE progress SET finished = ?, last = ?, updated_at = ? WHERE code = ?')
+        .run(JSON.stringify(merged.finishedIds), merged.lastLessonId, this.now(), code);
       this.db.exec('COMMIT');
       return merged;
     } catch (error) {

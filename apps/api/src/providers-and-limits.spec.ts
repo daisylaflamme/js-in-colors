@@ -141,6 +141,14 @@ describe('RateLimiter', () => {
     now += 14 * 3600 * 1000;
     expect(limiter.take('c').ok).toBe(true);
   });
+
+  it('can say whether a request would be allowed without counting it', () => {
+    const limiter = new RateLimiter({ perMinute: 1, perDay: 10, dailyCap: 100 }, () => day);
+    expect(limiter.check('a').ok).toBe(true);
+    expect(limiter.check('a').ok).toBe(true);
+    expect(limiter.take('a').ok).toBe(true); // the checks did not use it up
+    expect(limiter.check('a').ok).toBe(false);
+  });
 });
 
 describe('evaluate (the live eval rules)', () => {
@@ -166,9 +174,12 @@ describe('readConfig: resume-code sync', () => {
       PROGRESS_DB_PATH: ':memory:',
       SYNC_LOOKUPS_PER_MINUTE: '2',
       SYNC_SAVES_PER_DAY: 'x',
+      SYNC_CLAIMS_PER_MINUTE: '1',
     });
     expect(config.progressDbPath).toBe(':memory:');
     expect(config.syncLookups.perMinute).toBe(2);
     expect(config.syncSaves.perDay).toBe(defaults.syncSaves.perDay);
+    expect(defaults.syncClaims).toEqual({ perMinute: 3, perDay: 20, dailyCap: 500 });
+    expect(config.syncClaims.perMinute).toBe(1);
   });
 });

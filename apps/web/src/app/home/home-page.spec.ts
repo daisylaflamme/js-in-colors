@@ -12,11 +12,12 @@ import {
 } from '@jic/data-access';
 import { HomePage } from './home-page';
 
-const saved = (finishedIds: string[], lastLessonId: string | null) => ({
+const saved = (finishedIds: string[], lastLessonId: string | null, codeOnServer = false) => ({
   v: 1,
   resumeCode: 'brave-otter-37',
   finishedIds,
   lastLessonId,
+  codeOnServer,
 });
 
 /** Uses the real course from content/ (hello, output, variables are ready). */
@@ -173,6 +174,7 @@ describe('HomePage', () => {
   describe('Use my code (resume-code sync)', () => {
     const server = (answer: Awaited<ReturnType<ProgressSync['load']>>): ProgressSync => ({
       load: vi.fn(async () => answer),
+      claim: vi.fn(async () => 'red-owl-17'),
       save: vi.fn(async () => undefined),
     });
 
@@ -182,8 +184,20 @@ describe('HomePage', () => {
       expect(el.querySelector('jic-resume-code-dialog')).toBeNull();
     });
 
+    it('shows no code until the server issues one, then the code it issued', async () => {
+      const { el, text } = await setup(saved([], null), undefined, server({ kind: 'not-found' }));
+      expect(text('jic-resume-code-pill code')).toBe('Comes after your first lesson');
+      expect(el.querySelector<HTMLButtonElement>('jic-resume-code-pill button')?.hidden).toBe(true);
+      expect(el.querySelector('jic-resume-code-dialog .keep')).toBeNull();
+    });
+
+    it('says the progress is not online yet when lessons are done but no code came', async () => {
+      const { text } = await setup(saved(['hello'], 'hello'), undefined, server({ kind: 'not-found' }));
+      expect(text('jic-resume-code-pill code')).toBe('Not saved online yet');
+    });
+
     async function tryCode(sync: ProgressSync, typed: string) {
-      const page = await setup(saved(['hello'], 'hello'), undefined, sync);
+      const page = await setup(saved(['hello'], 'hello', true), undefined, sync);
       const trigger = page.el.querySelector<HTMLButtonElement>('.use-code');
       expect(trigger?.textContent?.trim()).toBe('Use my code');
       trigger?.click();

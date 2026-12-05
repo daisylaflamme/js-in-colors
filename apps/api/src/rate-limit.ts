@@ -31,6 +31,15 @@ export class RateLimiter {
 
   /** Counts one request from `address` if it is allowed. */
   take(address: string): LimitResult {
+    return this.evaluate(address, true);
+  }
+
+  /** Whether a request from `address` would be allowed now, without counting one. */
+  check(address: string): LimitResult {
+    return this.evaluate(address, false);
+  }
+
+  private evaluate(address: string, count: boolean): LimitResult {
     const now = this.now();
     const day = new Date(now).toISOString().slice(0, 10);
     const untilTomorrow = Math.ceil((Date.parse(`${day}T00:00:00Z`) + 86_400_000 - now) / 1000);
@@ -52,6 +61,7 @@ export class RateLimiter {
     if (usage.minute.length >= this.limits.perMinute) {
       return { ok: false, retryAfterSeconds: Math.ceil((usage.minute[0] + MINUTE - now) / 1000) };
     }
+    if (!count) return { ok: true };
 
     usage.minute.push(now);
     usage.dayCount++;

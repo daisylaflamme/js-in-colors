@@ -34,6 +34,7 @@ const app = createApp({
     repository,
     lookups: new RateLimiter(config.syncLookups),
     saves: new RateLimiter(config.syncSaves),
+    claims: new RateLimiter(config.syncClaims),
   },
 });
 

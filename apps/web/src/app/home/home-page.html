@@ -2,7 +2,8 @@
   <jic-app-logo />
   <div class="settings">
     <jic-resume-code-pill
-      [code]="course.resumeCode()"
+      [code]="course.shownResumeCode()"
+      [pendingText]="codePending()"
       [copyState]="copyState()"
       (copyRequested)="copyResumeCode()"
     />
@@ -12,7 +13,7 @@
         [open]="restoreOpen()"
         [returnFocusTo]="restoreTrigger"
         [status]="restoreStatus()"
-        [currentCode]="course.resumeCode()"
+        [currentCode]="course.shownResumeCode()"
         (submitted)="restore($event)"
         (closed)="closeRestore()"
       />

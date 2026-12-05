@@ -137,6 +137,27 @@ describe('ResumeCodePillComponent', () => {
       expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(text);
     }
   });
+
+  it('says when the code comes, with no Copy, until there is one', async () => {
+    const pendingText = 'Comes after your first lesson';
+    const { fixture, el } = await render(ResumeCodePillComponent, { code: '', pendingText });
+    const code = () => el.querySelector('code');
+    const copy = () => el.querySelector<HTMLButtonElement>('button');
+    expect(code()?.textContent).toBe(pendingText);
+    expect(code()?.classList).toContain('pending');
+    expect(copy()?.hidden).toBe(true);
+
+    fixture.componentRef.setInput('code', 'red-owl-17');
+    await fixture.whenStable();
+    expect(code()?.textContent).toBe('red-owl-17');
+    expect(copy()?.hidden).toBe(false);
+  });
+
+  it('shows an empty slot, as when prerendered, with no pending text', async () => {
+    const { el } = await render(ResumeCodePillComponent, { code: '' });
+    expect(el.querySelector('code')?.textContent).toBe('');
+    expect(el.querySelector<HTMLButtonElement>('button')?.hidden).toBe(false);
+  });
 });
 
 describe('SettingToggleComponent', () => {

@@ -1,4 +1,4 @@
-import { isResumeCode, parseSyncedProgress } from '@jic/shared';
+import { createResumeCode, isResumeCode, parseSyncedProgress, type SyncedProgress } from '@jic/shared';
 import { cleanQuestion } from '@jic/shared/chat';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -12,12 +12,16 @@ import type { RateLimiter } from './rate-limit';
 
 export const RESTING_MESSAGE = 'Dot is resting for a little while. Try again later!';
 
-/** Resume-code sync (ADR 0018): where progress is kept, and separate limits for looking up and saving. */
+/** Resume-code sync (ADR 0018): where progress is kept, and separate limits for each kind of request. */
 export interface SyncDeps {
   readonly repository: ProgressRepository;
   /** Strict: looking up codes one after another is how someone would guess one. */
   readonly lookups: RateLimiter;
   readonly saves: RateLimiter;
+  /** Strict: asking for code after code would use them all up. */
+  readonly claims: RateLimiter;
+  /** Makes a candidate code (tests make it predictable). */
+  readonly makeCode?: () => string;
 }
 
 /** The path as logged: a resume code is a key, so it never reaches a log line. */
@@ -43,9 +47,12 @@ export interface AppDeps {
  * - POST /api/chat { question } streams Server-Sent Events: `data: {"text":…}` chunks, maybe a
  *   `data: {"link":…}`, then `event: done`. Too many requests: 429 with a kind message.
  * - GET /api/health says which provider answers.
+ * - POST /api/progress { finishedIds, lastLessonId } saves a device's first progress under a new
+ *   code that nobody has (201 { code }). Only the server issues codes (ADR 0018).
  * - GET /api/progress/:code gives the progress saved under a resume code (404 when there is none);
- *   POST /api/progress/:code { finishedIds, lastLessonId } adds to it (204). Write-only: it never
- *   says what was saved, so looking up codes always goes through GET and its strict limit.
+ *   POST /api/progress/:code { finishedIds, lastLessonId } adds to it (204), or 404 for a code
+ *   that was never issued. Write-only: it never says what was saved, and a 404 costs a lookup,
+ *   so finding codes always goes through the strict lookup limit.
  */
 export function createApp(deps: AppDeps): Hono {
   const { provider, limiter, clientAddress } = deps;
@@ -130,30 +137,49 @@ function addProgressRoutes(app: Hono, sync: SyncDeps, clientAddress: (c: Context
     return progress ? c.json(progress) : c.json({ error: 'not-found' }, 404);
   });
 
-  app.post(
-    '/api/progress/:code',
-    bodyLimit({ maxSize: 4 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) }),
-    async (c) => {
-      const code = c.req.param('code');
-      if (!isResumeCode(code)) return badCode(c);
-      let body: unknown;
-      try {
-        body = await c.req.json();
-      } catch {
-        body = undefined;
-      }
-      const progress = parseSyncedProgress(body);
-      // Empty progress is nothing worth keeping (and would only make a row for a guessed code).
-      if (!progress || (progress.finishedIds.length === 0 && progress.lastLessonId === null)) {
-        return c.json(
-          { error: 'bad-request', message: 'Send { "finishedIds": [], "lastLessonId": null }.' },
-          400,
-        );
-      }
-      const limit = sync.saves.take(clientAddress(c));
-      if (!limit.ok) return resting(c, limit.retryAfterSeconds);
-      sync.repository.merge(code, progress);
-      return c.body(null, 204);
-    },
-  );
+  const bodyLimited = bodyLimit({ maxSize: 4 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) });
+  /** The progress in the body, or null for anything else (including empty progress). */
+  const readProgress = async (c: Context): Promise<SyncedProgress | null> => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      body = undefined;
+    }
+    const progress = parseSyncedProgress(body);
+    // Empty progress is nothing worth keeping (and would only use up a code).
+    return progress && (progress.finishedIds.length > 0 || progress.lastLessonId !== null) ? progress : null;
+  };
+  const badBody = (c: Context) =>
+    c.json({ error: 'bad-request', message: 'Send { "finishedIds": [], "lastLessonId": null }.' }, 400);
+
+  app.post('/api/progress', bodyLimited, async (c) => {
+    const progress = await readProgress(c);
+    if (!progress) return badBody(c);
+    const limit = sync.claims.take(clientAddress(c));
+    if (!limit.ok) return resting(c, limit.retryAfterSeconds);
+    const code = sync.repository.create(progress, sync.makeCode ?? (() => createResumeCode()));
+    if (!code) return c.json({ error: 'full', message: 'No free code right now. Try again later.' }, 503);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ code }, 201);
+  });
+
+  app.post('/api/progress/:code', bodyLimited, async (c) => {
+    const code = c.req.param('code');
+    if (!isResumeCode(code)) return badCode(c);
+    const progress = await readProgress(c);
+    if (!progress) return badBody(c);
+    const address = clientAddress(c);
+    const limit = sync.saves.take(address);
+    if (!limit.ok) return resting(c, limit.retryAfterSeconds);
+    // 204 or 404 tells whether a code exists, so saving is held to the lookup limit too: once a
+    // client has no lookups left, every save waits, whatever the code. Otherwise saves would be
+    // a faster way to find codes than GET.
+    const lookups = sync.lookups.check(address);
+    if (!lookups.ok) return resting(c, lookups.retryAfterSeconds);
+    if (sync.repository.merge(code, progress)) return c.body(null, 204);
+    // Never issued (or forgotten after a year): that answer costs a lookup, like GET.
+    sync.lookups.take(address);
+    return c.json({ error: 'not-found' }, 404);
+  });
 }

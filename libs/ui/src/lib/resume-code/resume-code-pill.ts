@@ -8,6 +8,10 @@ let nextId = 0;
  * "Resume code blue-fox-42 [Copy]" (mockup 08). Presentational: the owner does the copying and
  * reports back through `copyState`. A polite status announces the result; if copying failed,
  * a visible hint asks the child to select the code (it selects in one tap).
+ *
+ * With no code yet and a `pendingText` (where the server issues codes, before the first save,
+ * ADR 0018), the pill shows that text instead and no Copy button. Only bindings change, never
+ * the structure, so a prerendered pill hydrates whatever the code turns out to be.
  */
 @Component({
   selector: 'jic-resume-code-pill',
@@ -16,8 +20,14 @@ let nextId = 0;
   template: `
     <div class="pill" role="group" [attr.aria-labelledby]="labelId">
       <span class="label" [id]="labelId">Resume code</span>
-      <code class="code">{{ code() }}</code>
-      <button type="button" class="copy" aria-label="Copy resume code" (click)="copyRequested.emit()">
+      <code class="code" [class.pending]="pending()">{{ pending() ? pendingText() : code() }}</code>
+      <button
+        type="button"
+        class="copy"
+        aria-label="Copy resume code"
+        [hidden]="pending()"
+        (click)="copyRequested.emit()"
+      >
         <span aria-hidden="true">{{ copyState() === 'copied' ? 'Copied!' : 'Copy' }}</span>
       </button>
     </div>
@@ -60,6 +70,16 @@ let nextId = 0;
       font-weight: var(--font-weight-bold);
       user-select: all;
     }
+    .code.pending {
+      min-inline-size: 0;
+      font-family: inherit;
+      font-size: inherit;
+      color: var(--color-text-muted);
+      user-select: auto;
+    }
+    .copy[hidden] {
+      display: none;
+    }
     .copy {
       min-block-size: var(--size-touch);
       padding-inline: var(--space-4);
@@ -89,8 +109,11 @@ let nextId = 0;
 export class ResumeCodePillComponent {
   readonly code = input.required<string>();
   readonly copyState = input<CopyState>('idle');
+  /** Shown in place of the code while there is none yet (empty: nothing, as when prerendered). */
+  readonly pendingText = input('');
   readonly copyRequested = output<void>();
 
+  protected readonly pending = computed(() => !this.code() && !!this.pendingText());
   protected readonly labelId = `jic-resume-code-${nextId++}`;
   protected readonly message = computed(() => {
     switch (this.copyState()) {

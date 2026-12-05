@@ -20,6 +20,8 @@ export interface ProgressState {
   readonly finishedIds: readonly string[];
   /** The last ready lesson the child opened. */
   readonly lastLessonId: string | null;
+  /** The progress server issued `resumeCode` (see SavedProgress). */
+  readonly codeOnServer: boolean;
 }
 
 /** How a lesson looks on the color path. */
@@ -36,8 +38,8 @@ export interface PathLesson extends CourseLesson {
 export function withProgress() {
   return signalStoreFeature(
     { state: type<{ lessons: readonly CourseLesson[] }>() },
-    withState<ProgressState>({ resumeCode: '', finishedIds: [], lastLessonId: null }),
-    withComputed(({ lessons, finishedIds, lastLessonId }) => {
+    withState<ProgressState>({ resumeCode: '', finishedIds: [], lastLessonId: null, codeOnServer: false }),
+    withComputed(({ lessons, finishedIds, lastLessonId, resumeCode, codeOnServer }) => {
       const continueLesson = computed<CourseLesson | undefined>(() => {
         const all = lessons();
         const done = new Set(finishedIds());
@@ -53,6 +55,12 @@ export function withProgress() {
          * The sync code itself lives in `@jic/data-access/sync`, out of builds without it.
          */
         syncAvailable: computed(() => !!sync),
+        /**
+         * The code to show the child. With sync, only the server issues codes, so a code made on
+         * this device is not shown until the first save swaps it for the real one: a child could
+         * otherwise write down a code that is about to change. Without sync, the device's code.
+         */
+        shownResumeCode: computed(() => (sync && !codeOnServer() ? '' : resumeCode())),
         continueLesson,
         /** Nothing opened and nothing finished yet: Home says "Start" instead of "Continue". */
         isNewVisitor: computed(() => finishedIds().length === 0 && lastLessonId() === null),
@@ -80,17 +88,22 @@ export function withProgress() {
     }),
     withMethods((store) => ({
       /**
-       * Use this progress from now on (a restored resume code). Lessons that are not in this
-       * course are dropped, as when loading from storage.
+       * Use this progress from now on (a resume code restored from the server). Lessons that are
+       * not in this course are dropped, as when loading from storage.
        */
-      adoptProgress(progress: SavedProgress): void {
+      adoptProgress(progress: Omit<SavedProgress, 'codeOnServer'>): void {
         const known = new Set(store.lessons().map((l) => l.id));
         patchState(store, {
           resumeCode: progress.resumeCode,
+          codeOnServer: true,
           finishedIds: [...new Set(progress.finishedIds)].filter((id) => known.has(id)),
           lastLessonId:
             progress.lastLessonId && known.has(progress.lastLessonId) ? progress.lastLessonId : null,
         });
+      },
+      /** The progress server issued this code for this device's progress: use it from now on. */
+      adoptServerCode(code: string): void {
+        patchState(store, { resumeCode: code, codeOnServer: true });
       },
       isFinished(id: string): boolean {
         return store.finishedIds().includes(id);
@@ -116,10 +129,18 @@ export function withProgress() {
           storage.read(),
           store.lessons().map((l) => l.id),
         );
-        patchState(store, saved ?? { resumeCode: createResumeCode(), finishedIds: [], lastLessonId: null });
+        patchState(
+          store,
+          saved ?? {
+            resumeCode: createResumeCode(),
+            finishedIds: [],
+            lastLessonId: null,
+            codeOnServer: false,
+          },
+        );
         // watchState runs now and synchronously after every patch, so a new code is saved at once.
-        watchState(store, ({ resumeCode, finishedIds, lastLessonId }) =>
-          storage.write({ resumeCode, finishedIds, lastLessonId }),
+        watchState(store, ({ resumeCode, finishedIds, lastLessonId, codeOnServer }) =>
+          storage.write({ resumeCode, finishedIds, lastLessonId, codeOnServer }),
         );
       },
     }),
