@@ -12,12 +12,14 @@ import {
 import { RouterLink } from '@angular/router';
 import { CourseStore } from '@jic/data-access';
 import {
+  CHAT_API_URL,
   CHAT_INSTANT,
   ChatService,
   ChatStore,
   provideChat,
   QUESTION_MAX_LENGTH,
 } from '@jic/data-access/chat';
+import { API_ORIGIN } from '../../environments/api-origin';
 import { CHAT_MODE } from '../../environments/chat-mode';
 import type { Concept } from '@jic/shared';
 import {
@@ -62,8 +64,13 @@ export const RESTING_NOTE = 'Dot is resting, so these are quick pre-written answ
     SafeRulesCardComponent,
     TypingDotsComponent,
   ],
-  // Demo unless this is a live build (npm run start:live, ADR 0012).
-  providers: [ChatStore, provideChat(CHAT_MODE)],
+  // Demo unless this is a live build (npm run start:live, ADR 0012); live builds for the public
+  // site ask the hosted API (ADR 0019).
+  providers: [
+    ChatStore,
+    provideChat(CHAT_MODE),
+    { provide: CHAT_API_URL, useValue: `${API_ORIGIN}/api/chat` },
+  ],
   templateUrl: './ask-dot-page.html',
   styleUrl: './ask-dot-page.scss',
 })
