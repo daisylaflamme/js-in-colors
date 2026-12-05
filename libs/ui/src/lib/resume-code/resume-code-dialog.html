@@ -1,0 +1,57 @@
+<dialog
+  jicModalDialog
+  class="sheet"
+  [open]="open()"
+  [returnFocusTo]="returnFocusTo()"
+  [attr.aria-labelledby]="titleId"
+  (dismissed)="closed.emit()"
+>
+  <form class="box" novalidate (submit)="submit($event)">
+    <div class="head">
+      <h2 class="title" [id]="titleId">Use your resume code</h2>
+      <button type="button" class="close" aria-label="Close" (click)="closed.emit()">
+        <jic-icon name="close" />
+      </button>
+    </div>
+    <p class="intro">
+      Did you learn on another device? Type its code here to bring your progress back.
+      @if (currentCode(); as code) {
+        <span class="keep"
+          >What you did here stays too. This device then uses the new code instead of
+          <span class="code">{{ code }}</span
+          >.</span
+        >
+      }
+    </p>
+    <label class="label" [for]="inputId">Your resume code</label>
+    <p class="hint" [id]="hintId">It looks like blue-fox-42.</p>
+    <input
+      #field
+      class="field"
+      type="text"
+      data-autofocus
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      enterkeyhint="go"
+      maxlength="40"
+      [id]="inputId"
+      [value]="text()"
+      [attr.aria-invalid]="message() ? 'true' : null"
+      [attr.aria-describedby]="message() ? hintId + ' ' + errorId : hintId"
+      (input)="text.set(field.value)"
+    />
+    <div class="error" [id]="errorId" role="alert">
+      @if (message(); as problem) {
+        <jic-icon name="no" />
+        <span>{{ problem }}</span>
+      }
+    </div>
+    <div class="actions">
+      <button type="submit" class="go" [attr.aria-disabled]="busy() ? 'true' : null">
+        {{ busy() ? 'Looking…' : 'Bring back my progress' }}
+      </button>
+      <button type="button" class="cancel" (click)="closed.emit()">Cancel</button>
+    </div>
+  </form>
+</dialog>

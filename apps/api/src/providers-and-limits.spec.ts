@@ -156,3 +156,19 @@ describe('evaluate (the live eval rules)', () => {
     );
   });
 });
+
+describe('readConfig: resume-code sync', () => {
+  it('has safe defaults and reads its limits', () => {
+    const defaults = readConfig({});
+    expect(defaults.progressDbPath).toBe('apps/api/data/progress.db');
+    expect(defaults.syncLookups.perMinute).toBe(5);
+    const config = readConfig({
+      PROGRESS_DB_PATH: ':memory:',
+      SYNC_LOOKUPS_PER_MINUTE: '2',
+      SYNC_SAVES_PER_DAY: 'x',
+    });
+    expect(config.progressDbPath).toBe(':memory:');
+    expect(config.syncLookups.perMinute).toBe(2);
+    expect(config.syncSaves.perDay).toBe(defaults.syncSaves.perDay);
+  });
+});

@@ -1,4 +1,6 @@
-// The Ask Dot API server (ADR 0012). Run it with `npm run api` (reads apps/api/.env if present).
+// The Ask Dot API server (ADR 0012) and resume-code sync (ADR 0017). Run it with `npm run api` (reads apps/api/.env if present).
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { createApp } from './app';
@@ -6,7 +8,11 @@ import { readConfig } from './config';
 import { DemoProvider } from './providers/demo';
 import { availableModels, GroqProvider } from './providers/groq';
 import type { ChatProvider } from './providers/provider';
+import { SqliteProgressRepository } from './progress/sqlite-repository';
 import { RateLimiter } from './rate-limit';
+
+/** Codes nobody used for this long are forgotten at start-up (ADR 0017). */
+const KEEP_PROGRESS_MS = 365 * 24 * 60 * 60 * 1000;
 
 const config = readConfig(process.env);
 const provider: ChatProvider =
@@ -14,11 +20,21 @@ const provider: ChatProvider =
     ? new GroqProvider({ apiKey: config.groqApiKey, model: config.groqModel })
     : new DemoProvider();
 
+if (config.progressDbPath !== ':memory:') mkdirSync(dirname(config.progressDbPath), { recursive: true });
+const repository = new SqliteProgressRepository(config.progressDbPath);
+const forgotten = repository.prune(Date.now() - KEEP_PROGRESS_MS);
+if (forgotten > 0) console.log(`Forgot ${forgotten} resume codes unused for a year.`);
+
 const app = createApp({
   config,
   provider,
   limiter: new RateLimiter(config),
   clientAddress: (c) => getConnInfo(c).remote.address ?? 'unknown',
+  sync: {
+    repository,
+    lookups: new RateLimiter(config.syncLookups),
+    saves: new RateLimiter(config.syncSaves),
+  },
 });
 
 // Say so loudly if the model can't be used: otherwise every answer quietly falls back to canned.
@@ -39,4 +55,5 @@ serve({ fetch: app.fetch, port: config.port }, (info) => {
       ? `Groq (${config.groqModel})`
       : 'canned demo answers (set CHAT_PROVIDER=groq and GROQ_API_KEY for live AI)';
   console.log(`Ask Dot API on http://localhost:${info.port}, answering with ${how}.`);
+  console.log(`Resume-code progress is kept in ${config.progressDbPath}.`);
 });
