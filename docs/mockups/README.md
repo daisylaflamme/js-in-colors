@@ -76,7 +76,7 @@ Home, chat and certificate are only mocked at desktop. On smaller screens: stack
 
 ## Other screens
 
-- **Home / color path (08):** header with resume code pill + Copy, "Calm motion" and "Text size" toggles; Dot greeting; **Continue: Variables** button; a zigzag path of the 10 lessons as concept shapes (finished = check, current = dashed ring with Dot beside it, last = star "Your certificate!"); legend "What the colors mean".
+- **Home / color path (08):** header with resume code pill + Copy, "Calm motion", "Text size" and "Theme" toggles (Theme is not in the PNG: Auto / Light / Dark / High contrast, same pill as Text size); Dot greeting; **Continue: Variables** button; a zigzag path of the 10 lessons as concept shapes (finished = check, current = dashed ring with Dot beside it, last = star "Your certificate!"); legend "What the colors mean".
 - **Ask Dot (09):** demo mode pill, message list, typing indicator, suggested questions, input + Send, and a "Dot's safe chat rules" panel. A "Back to the lesson" link returns to the lesson. Chat is in memory only.
 - **Certificate (10):** "Certificate of Discovery", name typed by the child (label: "Name on the certificate", note that it stays on this device), Download and Print, the six concept shapes, Dot, date, seal.
 - **Tokens (11):** the concept palette.

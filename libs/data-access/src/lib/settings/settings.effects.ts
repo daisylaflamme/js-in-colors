@@ -20,24 +20,30 @@ export const loadSettings = createEffect(
 export const persistSettings = createEffect(
   (actions$ = inject(Actions), store = inject(Store), storage = inject(SETTINGS_STORAGE)) =>
     actions$.pipe(
-      ofType(SettingsActions.calmMotionToggled, SettingsActions.textSizeChanged),
+      ofType(
+        SettingsActions.calmMotionToggled,
+        SettingsActions.textSizeChanged,
+        SettingsActions.themeChanged,
+      ),
       withLatestFrom(store.select(selectSettingsState)),
       tap(([, settings]) => storage.write(settings)),
     ),
   { functional: true, dispatch: false },
 );
 
-/** Settings take effect through attributes on <html>, read by styles/settings (_motion, _text-size). */
+/** Settings take effect through attributes on <html>, read by styles/settings (_motion, _text-size, _themes). */
 export const applySettingsToDocument = createEffect(
   (store = inject(Store), document = inject(DOCUMENT)) =>
     store.select(selectSettingsState).pipe(
       distinctUntilChanged(),
-      tap(({ calmMotion, textSize }) => {
+      tap(({ calmMotion, textSize, theme }) => {
         const root = document.documentElement;
         if (calmMotion) root.setAttribute('data-motion', 'calm');
         else root.removeAttribute('data-motion');
         if (textSize === 'normal') root.removeAttribute('data-text-size');
         else root.setAttribute('data-text-size', textSize);
+        if (theme === 'auto') root.removeAttribute('data-theme');
+        else root.setAttribute('data-theme', theme);
       }),
     ),
   { functional: true, dispatch: false },

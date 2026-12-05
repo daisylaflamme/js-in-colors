@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SETTINGS_KEY } from './settings-storage';
-import { TEXT_SIZES } from './settings.feature';
+import { TEXT_SIZES, THEMES } from './settings.feature';
 
 /**
  * index.html has a tiny inline script that applies saved settings before the first paint
@@ -33,6 +33,15 @@ describe('the boot script in index.html', () => {
     expect(root.hasAttribute('data-motion')).toBe(false);
   });
 
+  it.each(THEMES.filter((t) => t !== 'auto'))('applies theme %s', (theme) => {
+    const root = run({ [SETTINGS_KEY]: JSON.stringify({ theme }) });
+    expect(root.getAttribute('data-theme')).toBe(theme);
+  });
+
+  it('leaves the theme to the device for auto', () => {
+    expect(run({ [SETTINGS_KEY]: JSON.stringify({ theme: 'auto' }) }).hasAttribute('data-theme')).toBe(false);
+  });
+
   it('applies Calm motion and a saved closed menu', () => {
     const root = run({
       [SETTINGS_KEY]: JSON.stringify({ calmMotion: true, textSize: 'normal' }),
@@ -46,6 +55,7 @@ describe('the boot script in index.html', () => {
   it('ignores broken or unknown values, and storage that throws', () => {
     expect(run({ [SETTINGS_KEY]: '{not json' }).attributes.length).toBe(0);
     expect(run({ [SETTINGS_KEY]: '{"textSize":"huge"}' }).attributes.length).toBe(0);
+    expect(run({ [SETTINGS_KEY]: '{"theme":"neon"}' }).attributes.length).toBe(0);
     expect(run({ [SETTINGS_KEY]: 'null' }).attributes.length).toBe(0);
     const throwing = {
       getItem: () => {

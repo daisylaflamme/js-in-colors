@@ -17,6 +17,7 @@ const continueLink = () => cy.get('a.continue');
 const resumeCode = () => cy.get('jic-resume-code-pill code');
 const calmToggle = () => cy.contains('button[jic-setting-toggle]', 'Calm motion');
 const textSizeToggle = () => cy.contains('button[jic-setting-toggle]', 'Text size');
+const themeToggle = () => cy.contains('button[jic-setting-toggle]', 'Theme');
 
 /** Visit with progress already saved, as if the child had been here before. */
 function visitWithProgress(path: string, finishedIds: string[], lastLessonId: string | null): void {
@@ -188,6 +189,61 @@ describe('settings', () => {
     textSizeToggle().click(); // back to Normal
     cy.get('html').should('not.have.attr', 'data-text-size');
   });
+
+  it('Theme steps through the themes with the keyboard, is announced, and is remembered', () => {
+    cy.viewport(1440, 900);
+    cy.visit('/');
+    cy.get('html').should('not.have.attr', 'data-theme');
+    themeToggle().should('contain.text', 'Theme: Auto');
+
+    tabTo('button[jic-setting-toggle]', 'Theme');
+    pressEnter();
+    themeToggle().should('contain.text', 'Theme: Light');
+    cy.get('html').should('have.attr', 'data-theme', 'light');
+    pressEnter();
+    themeToggle().should('contain.text', 'Theme: Dark');
+    cy.get('html').should('have.attr', 'data-theme', 'dark');
+    cy.get('.settings-status').should('have.text', 'Theme: Dark');
+    cy.checkPageA11y();
+
+    cy.reload();
+    cy.get('html').should('have.attr', 'data-theme', 'dark');
+    themeToggle().should('contain.text', 'Theme: Dark');
+    tabTo('button[jic-setting-toggle]', 'Theme');
+    pressEnter();
+    themeToggle().should('contain.text', 'Theme: High contrast');
+    cy.get('html').should('have.attr', 'data-theme', 'high-contrast');
+    cy.checkPageA11y();
+    pressEnter();
+    cy.get('html').should('not.have.attr', 'data-theme');
+  });
+
+  for (const vp of [VIEWPORTS[0], VIEWPORTS[2]]) {
+    it(`the lesson menu has the Theme button too, and it fits (${vp.name})`, () => {
+      cy.viewport(vp.width, vp.height);
+      cy.visit('/lesson/hello');
+      if (vp.name === 'phone') {
+        tabTo('button[aria-label="Lesson menu"]');
+        pressEnter();
+        cy.get('dialog#lesson-menu').should('have.attr', 'open');
+      }
+      const card = 'aside[aria-label="Your progress"]';
+      tabTo(`${card} button[jic-setting-toggle]`, 'Theme');
+      for (const word of ['Light', 'Dark', 'High contrast']) {
+        pressEnter();
+        cy.get(card)
+          .find('[role="status"]')
+          .should(($s) => expect($s.text().trim()).to.eq(`Theme: ${word}`));
+      }
+      cy.get('html').should('have.attr', 'data-theme', 'high-contrast');
+      cy.get(card).then(($card) => {
+        const box = $card[0].getBoundingClientRect();
+        const pill = $card.find('button[jic-setting-toggle]')[0].getBoundingClientRect();
+        expect(pill.right, 'Theme pill stays inside the card').to.be.at.most(box.right + 0.5);
+      });
+      cy.checkPageA11y();
+    });
+  }
 
   it('the path ring breathes normally (control)', () => {
     cy.viewport(1440, 900);

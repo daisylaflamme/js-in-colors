@@ -20,6 +20,13 @@
       [value]="textSizeWord()"
       (click)="cycleTextSize()"
     ></button>
+    <button
+      type="button"
+      jic-setting-toggle
+      label="Theme"
+      [value]="themeWord()"
+      (click)="cycleTheme()"
+    ></button>
     <p class="u-visually-hidden settings-status" role="status">{{ settingsStatus() }}</p>
   </div>
 </header>

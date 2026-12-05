@@ -25,6 +25,7 @@ const HYDRATION_ERROR = /NG05\d\d/;
 type MarkedWindow = Cypress.AUTWindow & {
   __prerendered?: Element | null;
   __textSizeAtParse?: string | null;
+  __themeAtParse?: string | null;
 };
 
 /**
@@ -42,6 +43,7 @@ function visitPrerendered(path: string, storage: Record<string, string> = {}, ke
         if (win.document.readyState !== 'interactive') return;
         win.__prerendered = win.document.querySelector(keep);
         win.__textSizeAtParse = win.document.documentElement.getAttribute('data-text-size');
+        win.__themeAtParse = win.document.documentElement.getAttribute('data-theme');
       });
     },
   });
@@ -104,6 +106,13 @@ describePrerendered('Prerendered pages', () => {
     });
     cy.window().its('__textSizeAtParse').should('eq', 'larger');
     cy.get('html').should('have.attr', 'data-text-size', 'larger');
+    expectNoHydrationErrors();
+  });
+
+  it('applies a saved theme before the app starts, so the colors never flash', () => {
+    visitPrerendered('/', { 'jic.settings': JSON.stringify({ theme: 'dark' }) });
+    cy.window().its('__themeAtParse').should('eq', 'dark');
+    cy.get('html').should('have.attr', 'data-theme', 'dark');
     expectNoHydrationErrors();
   });
 

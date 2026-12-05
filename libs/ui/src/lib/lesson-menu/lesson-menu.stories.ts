@@ -28,12 +28,25 @@ const meta: Meta<LessonMenuComponent> = {
   argTypes: {
     currentId: { control: 'select', options: lessons.map((l) => l.id) },
     resumeCode: { control: 'text' },
+    themeWord: {
+      control: 'inline-radio',
+      options: ['', 'Auto', 'Light', 'Dark', 'High contrast'],
+      description: 'The Theme button (no button when empty)',
+    },
+    themeCycled: { action: 'themeCycled' },
     closable: { control: 'boolean', description: 'Overlay mode: show the X button' },
     compact: { control: 'boolean', description: 'Phone overlay: no subtitles' },
     closeRequested: { action: 'closeRequested' },
     lessonChosen: { action: 'lessonChosen' },
   },
-  args: { lessons, currentId: 'variables', resumeCode: 'blue-fox-42', closable: false, compact: false },
+  args: {
+    lessons,
+    currentId: 'variables',
+    resumeCode: 'blue-fox-42',
+    themeWord: 'Auto',
+    closable: false,
+    compact: false,
+  },
   decorators: [
     componentWrapperDecorator((story) => `<div style="inline-size:280px; block-size:900px">${story}</div>`),
   ],
@@ -52,3 +65,9 @@ export const NothingFinished: Story = {
   ...Desktop,
   args: { lessons: lessons.map((l) => ({ ...l, finished: false })), currentId: 'hello' },
 };
+
+/** The longest Theme word wraps inside the card instead of overflowing. */
+export const HighContrastTheme: Story = { ...Desktop, args: { themeWord: 'High contrast' } };
+
+/** No Theme button (e.g. a host that has no settings store). */
+export const WithoutThemeButton: Story = { ...Desktop, args: { themeWord: '' } };

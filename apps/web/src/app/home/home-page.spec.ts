@@ -44,6 +44,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   document.documentElement.removeAttribute('data-motion');
   document.documentElement.removeAttribute('data-text-size');
+  document.documentElement.removeAttribute('data-theme');
 });
 
 describe('HomePage', () => {
@@ -135,6 +136,30 @@ describe('HomePage', () => {
     expect(text('.settings-status')).toBe('Text size: Bigger');
     expect(document.documentElement.getAttribute('data-motion')).toBe('calm');
     expect(document.documentElement.getAttribute('data-text-size')).toBe('large');
-    expect(written.at(-1)).toEqual({ calmMotion: true, textSize: 'large' });
+    expect(written.at(-1)).toEqual({ calmMotion: true, textSize: 'large', theme: 'auto' });
+  });
+
+  it('steps through the themes, putting each on <html> and announcing it', async () => {
+    const { fixture, el, written, text } = await setup();
+    const theme = el.querySelectorAll<HTMLButtonElement>('button[jic-setting-toggle]')[2];
+    const name = () => theme.textContent?.replace(/\s+/g, ' ').trim();
+    expect(name()).toBe('Theme: Auto');
+
+    theme.click();
+    await fixture.whenStable();
+    expect(name()).toBe('Theme: Light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+
+    theme.click();
+    theme.click();
+    await fixture.whenStable();
+    expect(name()).toBe('Theme: High contrast');
+    expect(text('.settings-status')).toBe('Theme: High contrast');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('high-contrast');
+    expect(written.at(-1)?.theme).toBe('high-contrast');
+
+    theme.click();
+    await fixture.whenStable();
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
 });

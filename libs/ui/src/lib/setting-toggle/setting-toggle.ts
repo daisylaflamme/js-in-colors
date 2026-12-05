@@ -16,14 +16,10 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     class: 'jic-setting-toggle',
     '[attr.aria-pressed]': 'pressed() === null ? null : pressed()',
   },
-  template: `
-    <span>{{ label() }}</span>
-    @if (pressed() !== null) {
-      <span aria-hidden="true">: {{ pressed() ? 'on' : 'off' }}</span>
-    } @else if (value()) {
-      <span>: {{ value() }}</span>
-    }
-  `,
+  // One text box, so a long name ("Theme: High contrast") wraps between words in a narrow menu
+  // or at 200% text instead of overflowing. On one line: a line break would put a space before ":".
+  // prettier-ignore
+  template: `<span>{{ label() }}@if (pressed() !== null) {<span aria-hidden="true">: {{ pressed() ? 'on' : 'off' }}</span>} @else if (value()) {<span>: {{ value() }}</span>}</span>`,
   styles: `
     :host {
       display: inline-flex;
@@ -35,8 +31,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       background: var(--color-bg-raised);
       color: var(--color-text);
       font: inherit;
+      max-inline-size: 100%;
       font-weight: var(--font-weight-heavy);
-      white-space: nowrap;
+      text-align: start;
       cursor: pointer;
     }
     :host([aria-pressed='true']) {

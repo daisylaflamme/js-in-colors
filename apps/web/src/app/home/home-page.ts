@@ -5,10 +5,13 @@ import { Store } from '@ngrx/store';
 import {
   CourseStore,
   nextTextSize,
+  nextTheme,
   selectCalmMotion,
   selectTextSize,
+  selectTheme,
   SettingsActions,
   type TextSize,
+  THEME_WORDS,
 } from '@jic/data-access';
 import type { Concept, CourseLesson } from '@jic/shared';
 import {
@@ -72,8 +75,10 @@ export class HomePage {
   protected readonly calmMotion = this.store.selectSignal(selectCalmMotion);
   private readonly textSize = this.store.selectSignal(selectTextSize);
   protected readonly textSizeWord = computed(() => TEXT_SIZE_WORDS[this.textSize()]);
+  private readonly theme = this.store.selectSignal(selectTheme);
+  protected readonly themeWord = computed(() => THEME_WORDS[this.theme()]);
   protected readonly copyState = signal<CopyState>('idle');
-  /** Announced after the Text size button changes (its new name is not always read out). */
+  /** Announced after the Text size or Theme button changes (its new name is not always read out). */
   protected readonly settingsStatus = signal('');
 
   protected readonly continueAction = computed<ContinueAction | undefined>(() => {
@@ -121,6 +126,12 @@ export class HomePage {
     const textSize = nextTextSize(this.textSize());
     this.store.dispatch(SettingsActions.textSizeChanged({ textSize }));
     this.settingsStatus.set(`Text size: ${TEXT_SIZE_WORDS[textSize]}`);
+  }
+
+  protected cycleTheme(): void {
+    const theme = nextTheme(this.theme());
+    this.store.dispatch(SettingsActions.themeChanged({ theme }));
+    this.settingsStatus.set(`Theme: ${THEME_WORDS[theme]}`);
   }
 
   protected async copyResumeCode(): Promise<void> {
