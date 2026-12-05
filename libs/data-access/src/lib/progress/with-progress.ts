@@ -11,10 +11,11 @@ import {
   withState,
 } from '@ngrx/signals';
 import { createResumeCode, type CourseLesson } from '@jic/shared';
-import { parseProgress, PROGRESS_STORAGE } from './progress-storage';
+import { parseProgress, PROGRESS_STORAGE, type SavedProgress } from './progress-storage';
+import { PROGRESS_SYNC } from './progress-sync';
 
 export interface ProgressState {
-  /** Shown on Home and in the menu. A key for the sync milestone; restores nothing yet (ADR 0008). */
+  /** Shown on Home and in the menu. Where the progress server runs, it brings progress back (ADR 0017). */
   readonly resumeCode: string;
   readonly finishedIds: readonly string[];
   /** The last ready lesson the child opened. */
@@ -45,7 +46,13 @@ export function withProgress() {
         if (lastIndex >= 0 && open(all[lastIndex])) return all[lastIndex];
         return all.slice(lastIndex + 1).find(open) ?? all.slice(0, lastIndex + 1).find(open);
       });
+      const sync = inject(PROGRESS_SYNC);
       return {
+        /**
+         * This build has a progress server, so a resume code can bring progress back (ADR 0017).
+         * The sync code itself lives in `@jic/data-access/sync`, out of builds without it.
+         */
+        syncAvailable: computed(() => !!sync),
         continueLesson,
         /** Nothing opened and nothing finished yet: Home says "Start" instead of "Continue". */
         isNewVisitor: computed(() => finishedIds().length === 0 && lastLessonId() === null),
@@ -72,6 +79,19 @@ export function withProgress() {
       };
     }),
     withMethods((store) => ({
+      /**
+       * Use this progress from now on (a restored resume code). Lessons that are not in this
+       * course are dropped, as when loading from storage.
+       */
+      adoptProgress(progress: SavedProgress): void {
+        const known = new Set(store.lessons().map((l) => l.id));
+        patchState(store, {
+          resumeCode: progress.resumeCode,
+          finishedIds: [...new Set(progress.finishedIds)].filter((id) => known.has(id)),
+          lastLessonId:
+            progress.lastLessonId && known.has(progress.lastLessonId) ? progress.lastLessonId : null,
+        });
+      },
       isFinished(id: string): boolean {
         return store.finishedIds().includes(id);
       },

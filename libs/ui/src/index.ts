@@ -23,6 +23,7 @@ export * from './lib/replay-button/replay-button';
 export * from './lib/lesson-done/lesson-done-card';
 export * from './lib/color-path/color-path';
 export * from './lib/resume-code/resume-code-pill';
+export * from './lib/resume-code/resume-code-dialog';
 export * from './lib/setting-toggle/setting-toggle';
 export * from './lib/chat/chat-bubble';
 export * from './lib/chat/typing-dots';

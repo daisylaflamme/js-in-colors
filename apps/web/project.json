@@ -73,6 +73,10 @@
             {
               "replace": "apps/web/src/environments/chat-mode.ts",
               "with": "apps/web/src/environments/chat-mode.live.ts"
+            },
+            {
+              "replace": "apps/web/src/environments/sync-providers.ts",
+              "with": "apps/web/src/environments/sync-providers.live.ts"
             }
           ]
         }

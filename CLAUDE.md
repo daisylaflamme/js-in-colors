@@ -8,7 +8,7 @@ This is a public **front-end portfolio project**. Its job is to show modern Angu
 
 Angular (standalone, signals, zoneless where supported) · NgRx (`@ngrx/signals` SignalStore for feature state; classic Store + Effects for cross-cutting state) · RxJS · Storybook · Cypress (E2E and component tests) · SCSS with CSS custom-property design tokens · Nx monorepo · TypeScript everywhere.
 
-Backend (kept small, version 1): `apps/api`, one tiny Hono server for the Ask Dot chat proxy (plain HTTP streaming, ADR 0012). No GraphQL, Apollo or MSW in version 1, and no D3 (ADR 0015): lessons are compiled YAML, visuals are hand-built SVG components. **No database, no Python, no real auth in version 1.** Postgres and a real API are optional later milestones. See `docs/adr/0003-minimal-backend.md`.
+Backend (kept small, version 1): `apps/api`, one tiny Hono server for the Ask Dot chat proxy (plain HTTP streaming, ADR 0012) and resume-code sync (one SQLite file through Node's built-in `node:sqlite`, ADR 0017). No GraphQL, Apollo or MSW in version 1, and no D3 (ADR 0015): lessons are compiled YAML, visuals are hand-built SVG components. **No database beyond that one SQLite file, no Python, no real auth in version 1.** Postgres and a real API are optional later milestones. See `docs/adr/0003-minimal-backend.md`.
 
 ## Repo layout
 
@@ -83,7 +83,7 @@ docs/mockups        Official mockups (PNG), UI spec, and design-tokens.css
 
 ## Kids' privacy and safety (hard rules)
 
-1. **Anonymous-first.** No login is required to learn. Progress is stored locally (IndexedDB/localStorage). Optional server sync under a random resume code (for example `blue-fox-42`) is a later milestone. See `docs/adr/0001-anonymous-first-local-first-progress.md`.
+1. **Anonymous-first.** No login is required to learn. Progress is stored locally (IndexedDB/localStorage). Optional server sync under a random resume code (for example `blue-fox-42`) exists only where `apps/api` runs, stores lesson ids only, and never logs a code (ADR 0017). See `docs/adr/0001-anonymous-first-local-first-progress.md`.
 2. Collect **no personal data**: no names, emails, or precise location. The certificate name is typed in the browser and rendered client-side. It is **never** sent to or stored on a server.
 3. No analytics or tracking scripts. No third-party embeds or CDN assets.
 4. **Chat content is never persisted or logged.** Keep conversations in memory only.
@@ -186,11 +186,11 @@ npx nx graph                            # project graph and module boundaries
 npx nx show project <project>           # every target a project has
 ```
 
-# Ask Dot API (apps/api, ADR 0012). Settings: copy apps/api/.env.example to apps/api/.env (git-ignored)
+# Ask Dot API and resume-code sync (apps/api, ADR 0012, 0017). Settings: copy apps/api/.env.example to apps/api/.env (git-ignored); progress is kept in apps/api/data/progress.db (git-ignored)
 npm run api                             # http://localhost:3333 (demo answers unless CHAT_PROVIDER=groq and GROQ_API_KEY are set)
 npm run chat:eval                       # tricky kid questions against the real provider (needs the key; not in CI)
-npm run start:live                      # the web app in live mode: Ask Dot asks /api/chat (proxied to :3333)
-CYPRESS_chatMode=live npx nx e2e web-e2e --configuration=live --spec src/e2e/ask-dot-live.cy.ts   # live-mode e2e (server faked)
+npm run start:live                      # the web app in live mode: Ask Dot asks /api/chat and progress syncs via /api/progress (proxied to :3333)
+CYPRESS_chatMode=live npx nx e2e web-e2e --configuration=live --spec src/e2e/ask-dot-live.cy.ts   # live-mode e2e (server faked); also resume-sync.cy.ts
 # (with CI=true, nx e2e always starts the CI web server, the demo build: CI starts web:serve:live itself, see ci.yml)
 
 ### Prerendering (ADR 0014)
@@ -237,7 +237,8 @@ Windows note: the Nx daemon can crash after a successful run (libuv `UV_HANDLE_C
 - Progress: `CourseStore` + `withProgress()` (SignalStore): `markFinished` / `markOpened`, `continueLesson`, `pathLessons`. Saved after every change.
 - Settings: classic NgRx (`settingsFeature`, `SettingsActions`, functional effects, `provideSettings()`). Components read with `store.selectSignal(...)` and dispatch; the effects own storage and the `<html>` attributes. Settings are Calm motion, Text size and Theme (`auto` | `light` | `dark` | `high-contrast`; `auto` leaves `data-theme` off so the OS decides). Theme is on Home and in the lesson menu's "Your progress" card (`themeWord` / `themeCycled`); a new setting also goes in the boot script and `boot-script.spec.ts`.
 - localStorage keys: `jic.progress` (versioned by `PROGRESS_VERSION`), `jic.settings`, `jic.menuOpen`. Never touch storage in components: go through `PROGRESS_STORAGE` / `SETTINGS_STORAGE` (tests: `memoryProgressStorage()`), and get the object with `browserLocalStorage()`, because even reading `window.localStorage` can throw.
-- The resume code is a local key only. There is no restore box until the sync milestone, which needs a new ADR.
+- Resume-code sync (ADR 0017): only in the `live` build, which swaps `apps/web/src/environments/sync-providers.ts` (a file swap, not a flag: an imported constant is not folded, so the code would ship); the public site has none. Everything sync is in `@jic/data-access/sync`: `provideProgressSync()` (sets `PROGRESS_SYNC` and starts `ProgressAutosave`), `ResumeCodeRestore.restore(code)` (merges both sides, then `CourseStore.adoptProgress`), the HTTP client. The main barrel has only the `PROGRESS_SYNC` token (null = off) and `CourseStore.syncAvailable`; tests fake `SYNC_FETCH` or `PROGRESS_SYNC`. "Use my code" on Home opens `ResumeCodeDialogComponent` (`libs/ui`).
+- Progress server (`apps/api/src/progress/`): `ProgressRepository` (SQLite today; a new store is one adapter passing the same tests). Saving only adds finished lessons, never removes. Never log a resume code: the request log prints `/api/progress/:code` (`loggedPath`), and a test checks it. Lookups have a strict per-client limit against guessing.
 - E2E: Cypress does not follow links on a simulated Enter, so Tab to the link and use `followFocusedLink()` (`support/keyboard.ts`). `checkPageA11y` waits for chip rows to settle first.
 
 ### Certificate (ADR 0010)

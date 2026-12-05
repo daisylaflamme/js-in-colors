@@ -20,6 +20,7 @@ Short records of decisions that shape the project. One decision per file, number
 | [0014](0014-prerender-every-page.md)                 | Prerender every page at build time                                   | Accepted |
 | [0015](0015-no-graphql-or-d3-in-version-1.md)        | Version 1 without GraphQL or D3                                      | Accepted |
 | [0016](0016-host-on-github-pages.md)                 | Host the public site on GitHub Pages                                 | Accepted |
+| [0017](0017-resume-code-sync.md)                     | Resume-code sync: progress on a small server, in SQLite              | Accepted |
 
 ## Template
 

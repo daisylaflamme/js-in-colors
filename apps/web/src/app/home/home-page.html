@@ -6,6 +6,17 @@
       [copyState]="copyState()"
       (copyRequested)="copyResumeCode()"
     />
+    @if (course.syncAvailable()) {
+      <button #restoreTrigger type="button" class="use-code" (click)="openRestore()">Use my code</button>
+      <jic-resume-code-dialog
+        [open]="restoreOpen()"
+        [returnFocusTo]="restoreTrigger"
+        [status]="restoreStatus()"
+        [currentCode]="course.resumeCode()"
+        (submitted)="restore($event)"
+        (closed)="closeRestore()"
+      />
+    }
     <button
       type="button"
       jic-setting-toggle
@@ -28,6 +39,7 @@
       (click)="cycleTheme()"
     ></button>
     <p class="u-visually-hidden settings-status" role="status">{{ settingsStatus() }}</p>
+    <p class="u-visually-hidden restored" role="status">{{ restoreMessage() }}</p>
   </div>
 </header>
 

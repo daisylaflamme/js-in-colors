@@ -12,6 +12,7 @@ import {
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { provideStore } from '@ngrx/store';
 import { provideSettings } from '@jic/data-access';
+import { SYNC_PROVIDERS } from '../environments/sync-providers';
 import { AppTitleStrategy } from './app-title.strategy';
 import { appRoutes } from './app.routes';
 
@@ -31,5 +32,8 @@ export const appConfig: ApplicationConfig = {
     // Classic NgRx for cross-cutting state (ADR 0002): today the global settings.
     provideStore(),
     provideSettings(),
+    // Resume-code sync (ADR 0017): only where the progress server runs (the `live` build swaps
+    // this file); other builds do not contain the sync code at all.
+    SYNC_PROVIDERS,
   ],
 };

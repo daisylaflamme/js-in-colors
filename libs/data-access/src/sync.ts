@@ -1,0 +1,5 @@
+// Resume-code sync over HTTP (ADR 0017): its own entry point, so builds without sync (the
+// public site) never ship it. The token and types the stores use are in the main barrel.
+export * from './lib/sync/http-progress-sync';
+export * from './lib/sync/progress-autosave';
+export * from './lib/sync/resume-code-restore';

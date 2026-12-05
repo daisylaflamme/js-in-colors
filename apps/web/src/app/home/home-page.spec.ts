@@ -4,6 +4,8 @@ import { provideStore } from '@ngrx/store';
 import {
   initialSettings,
   memoryProgressStorage,
+  PROGRESS_SYNC,
+  type ProgressSync,
   provideSettings,
   SETTINGS_STORAGE,
   type SettingsState,
@@ -18,12 +20,17 @@ const saved = (finishedIds: string[], lastLessonId: string | null) => ({
 });
 
 /** Uses the real course from content/ (hello, output, variables are ready). */
-async function setup(progress: unknown = null, clipboard?: { writeText: (t: string) => Promise<void> }) {
+async function setup(
+  progress: unknown = null,
+  clipboard?: { writeText: (t: string) => Promise<void> },
+  sync: ProgressSync | null = null,
+) {
   const written: SettingsState[] = [];
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       memoryProgressStorage(progress).provider,
+      { provide: PROGRESS_SYNC, useValue: sync },
       provideStore(),
       provideSettings(),
       {
@@ -161,5 +168,60 @@ describe('HomePage', () => {
     theme.click();
     await fixture.whenStable();
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+  });
+
+  describe('Use my code (resume-code sync)', () => {
+    const server = (answer: Awaited<ReturnType<ProgressSync['load']>>): ProgressSync => ({
+      load: vi.fn(async () => answer),
+      save: vi.fn(async () => undefined),
+    });
+
+    it('is not offered without a progress server (the public site)', async () => {
+      const { el } = await setup(saved([], null));
+      expect(el.querySelector('.use-code')).toBeNull();
+      expect(el.querySelector('jic-resume-code-dialog')).toBeNull();
+    });
+
+    async function tryCode(sync: ProgressSync, typed: string) {
+      const page = await setup(saved(['hello'], 'hello'), undefined, sync);
+      const trigger = page.el.querySelector<HTMLButtonElement>('.use-code');
+      expect(trigger?.textContent?.trim()).toBe('Use my code');
+      trigger?.click();
+      await page.fixture.whenStable();
+      const field = page.el.querySelector<HTMLInputElement>('jic-resume-code-dialog input');
+      if (!field) throw new Error('no field');
+      field.value = typed;
+      field.dispatchEvent(new Event('input'));
+      page.el
+        .querySelector('jic-resume-code-dialog form')
+        ?.dispatchEvent(new Event('submit', { cancelable: true }));
+      await page.fixture.whenStable();
+      await page.fixture.whenStable();
+      return page;
+    }
+
+    it('brings progress back, closes, and says so', async () => {
+      const sync = server({ kind: 'found', progress: { finishedIds: ['output'], lastLessonId: 'output' } });
+      const { el, text } = await tryCode(sync, 'Blue Fox 42');
+      expect(sync.load).toHaveBeenCalledWith('blue-fox-42');
+      expect(el.querySelector('jic-resume-code-dialog dialog')?.hasAttribute('open')).toBe(false);
+      expect(text('jic-resume-code-pill code')).toBe('blue-fox-42');
+      expect(text('.restored')).toBe('Welcome back! Your progress is here.');
+      expect(el.querySelectorAll('jic-color-path [data-state="finished"]')).toHaveLength(2);
+    });
+
+    it('keeps the dialog open and explains when the code is not found', async () => {
+      const { el, text } = await tryCode(server({ kind: 'not-found' }), 'red-owl-17');
+      expect(el.querySelector('jic-resume-code-dialog dialog')?.hasAttribute('open')).toBe(true);
+      expect(text('jic-resume-code-dialog [role="alert"]')).toContain('We could not find that code');
+      expect(text('jic-resume-code-pill code')).toBe('brave-otter-37');
+    });
+
+    it('explains a code that is not shaped like one, without asking the server', async () => {
+      const sync = server({ kind: 'not-found' });
+      const { text } = await tryCode(sync, 'my name is Sam');
+      expect(sync.load).not.toHaveBeenCalled();
+      expect(text('jic-resume-code-dialog [role="alert"]')).toContain('A code looks like blue-fox-42');
+    });
   });
 });

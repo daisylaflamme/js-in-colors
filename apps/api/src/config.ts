@@ -11,6 +11,16 @@ export interface ApiConfig {
   readonly dailyCap: number;
   /** The only browser origin allowed to call the API (CORS). */
   readonly allowedOrigin: string;
+  /** Resume-code sync (ADR 0017): the SQLite file, and its limits per client and for everyone per day. */
+  readonly progressDbPath: string;
+  readonly syncLookups: Limits;
+  readonly syncSaves: Limits;
+}
+
+export interface Limits {
+  readonly perMinute: number;
+  readonly perDay: number;
+  readonly dailyCap: number;
 }
 
 const DEFAULTS = {
@@ -20,6 +30,9 @@ const DEFAULTS = {
   perDay: 30,
   dailyCap: 500,
   allowedOrigin: 'http://localhost:4200',
+  progressDbPath: 'apps/api/data/progress.db',
+  syncLookups: { perMinute: 5, perDay: 30, dailyCap: 2_000 },
+  syncSaves: { perMinute: 30, perDay: 1_000, dailyCap: 50_000 },
 };
 
 function count(value: string | undefined, fallback: number): number {
@@ -38,5 +51,16 @@ export function readConfig(env: Record<string, string | undefined>): ApiConfig {
     perDay: count(env['CHAT_PER_DAY'], DEFAULTS.perDay),
     dailyCap: count(env['CHAT_DAILY_CAP'], DEFAULTS.dailyCap),
     allowedOrigin: env['CHAT_ALLOWED_ORIGIN']?.trim() || DEFAULTS.allowedOrigin,
+    progressDbPath: env['PROGRESS_DB_PATH']?.trim() || DEFAULTS.progressDbPath,
+    syncLookups: {
+      perMinute: count(env['SYNC_LOOKUPS_PER_MINUTE'], DEFAULTS.syncLookups.perMinute),
+      perDay: count(env['SYNC_LOOKUPS_PER_DAY'], DEFAULTS.syncLookups.perDay),
+      dailyCap: DEFAULTS.syncLookups.dailyCap,
+    },
+    syncSaves: {
+      perMinute: count(env['SYNC_SAVES_PER_MINUTE'], DEFAULTS.syncSaves.perMinute),
+      perDay: count(env['SYNC_SAVES_PER_DAY'], DEFAULTS.syncSaves.perDay),
+      dailyCap: DEFAULTS.syncSaves.dailyCap,
+    },
   };
 }

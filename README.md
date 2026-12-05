@@ -62,7 +62,7 @@ The full command list is in [CLAUDE.md](CLAUDE.md#commands). Every merge to `mai
 
 The learners are children, so the rules are strict ([ADR 0001](docs/adr/0001-anonymous-first-local-first-progress.md)):
 
-- No account and no login. Progress stays in the browser, under a random resume code such as `blue-fox-42` that says nothing about the child ([ADR 0008](docs/adr/0008-local-progress-and-settings.md)).
+- No account and no login. Progress stays in the browser, under a random resume code such as `blue-fox-42` that says nothing about the child ([ADR 0008](docs/adr/0008-local-progress-and-settings.md)). Where the small server runs (live mode, not the public site), the code also brings progress back on another device: the server keeps lesson ids only, in one SQLite file, never logs a code, and only ever adds to what is saved ([ADR 0017](docs/adr/0017-resume-code-sync.md)).
 - No personal data, no analytics, no tracking, no cookies, no third-party scripts or CDN assets. The public site is hosted on GitHub Pages; like any web host, GitHub logs visitors' IP addresses for security ([ADR 0016](docs/adr/0016-host-on-github-pages.md)).
 - The certificate name is typed and rendered on the device, never sent anywhere and never stored, not even in the browser ([ADR 0010](docs/adr/0010-certificate.md)).
 - Ask Dot keeps the chat in memory only and catches names, emails and addresses before anything is sent. Demo mode makes no request at all; live mode reaches the AI only through a server-side proxy, and the key stays on the server ([How Ask Dot stays safe](#how-ask-dot-stays-safe)).
