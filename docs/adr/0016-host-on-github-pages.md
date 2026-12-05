@@ -12,7 +12,7 @@ The app is a static site: every page is prerendered (ADR 0014), progress stays o
 - **GitHub Pages**, as a project site at `https://daisylaflamme.github.io/js-in-colors/`. It's free and needs no new account; the only setup is Settings → Pages → Source: GitHub Actions.
 - **Deploy only what CI passed.** `.github/workflows/pages.yml` runs after the CI workflow succeeds on `main`, builds that exact commit, checks the output (every page present with the right base), and publishes it. It can also be run by hand.
 - **The `/js-in-colors/` subpath** comes from the `github-pages` build configuration (`baseHref`). Every link in the app is a router link, so nothing else changes. Local builds, e2e and Lighthouse keep `/`.
-- **Ask Dot is in demo mode** on the public site: no server, no AI, no key, no cost. Live mode stays a local option (ADR 0012).
+- **Ask Dot is in demo mode** on the public site: no server, no AI, no key, no cost. Live mode stays a local option (ADR 0012). Amended by [ADR 0019](0019-host-the-api-on-fly.md): with the API hosted, the repository variable `LIVE_API` builds the site with live answers and sync.
 - Unknown addresses get `404.html`, the prerendered Not found page (ADR 0014).
 
 ## Consequences
