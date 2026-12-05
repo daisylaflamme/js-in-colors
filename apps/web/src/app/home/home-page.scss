@@ -33,7 +33,7 @@
   gap: var(--space-3);
 }
 
-// "Use my code" (ADR 0017, live build only): a quiet pill beside the resume code.
+// "Use my code" (ADR 0018, live build only): a quiet pill beside the resume code.
 .use-code {
   @include button-reset;
   @include focus-ring;

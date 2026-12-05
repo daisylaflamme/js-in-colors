@@ -88,7 +88,7 @@ export const MenuOverlay: StoryObj = {
 };
 
 /**
- * "Use your resume code" (ADR 0017), on Home where the progress server runs. Pick a status to
+ * "Use your resume code" (ADR 0018), on Home where the progress server runs. Pick a status to
  * see each message; the form itself only sends what was typed.
  */
 export const ResumeCode: StoryObj<{ status: ResumeCodeStatus; currentCode: string }> = {

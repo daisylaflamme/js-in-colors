@@ -7,7 +7,7 @@ export type SyncLoadResult =
   | { readonly kind: 'not-found' | 'resting' | 'offline' };
 
 /**
- * Resume-code sync (ADR 0017): the progress server, behind an interface so tests (and a future
+ * Resume-code sync (ADR 0018): the progress server, behind an interface so tests (and a future
  * host) can swap it. Lesson ids travel; nothing about the child does.
  */
 export interface ProgressSync {

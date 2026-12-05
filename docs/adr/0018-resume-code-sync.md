@@ -1,4 +1,4 @@
-# 0017. Resume-code sync: progress on a small server, in SQLite
+# 0018. Resume-code sync: progress on a small server, in SQLite
 
 - Status: Accepted
 - Date: 2026-12-04

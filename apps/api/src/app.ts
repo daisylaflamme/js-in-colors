@@ -12,7 +12,7 @@ import type { RateLimiter } from './rate-limit';
 
 export const RESTING_MESSAGE = 'Dot is resting for a little while. Try again later!';
 
-/** Resume-code sync (ADR 0017): where progress is kept, and separate limits for looking up and saving. */
+/** Resume-code sync (ADR 0018): where progress is kept, and separate limits for looking up and saving. */
 export interface SyncDeps {
   readonly repository: ProgressRepository;
   /** Strict: looking up codes one after another is how someone would guess one. */

@@ -7,7 +7,7 @@ import { PROGRESS_SYNC } from '../progress/progress-sync';
 export type RestoreResult = 'restored' | 'invalid' | 'not-found' | 'resting' | 'offline';
 
 /**
- * "Use my code" (ADR 0017): brings back the progress saved under a code the child typed, and
+ * "Use my code" (ADR 0018): brings back the progress saved under a code the child typed, and
  * keeps this device's too (every finished lesson from both, the server's last lesson). This
  * device then uses that code; autosave sends the combined progress back.
  */

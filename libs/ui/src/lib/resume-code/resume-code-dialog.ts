@@ -25,7 +25,7 @@ export const RESUME_CODE_MESSAGES: Record<Exclude<ResumeCodeStatus, 'idle' | 'bu
 let nextId = 0;
 
 /**
- * "Use my resume code" (ADR 0017): a modal form to bring progress back on this device.
+ * "Use my resume code" (ADR 0018): a modal form to bring progress back on this device.
  * Presentational: emits the typed text; the owner checks it and reports back through `status`.
  * Problems are announced (role="alert"), tied to the field (aria-invalid, aria-describedby),
  * and shown with an icon as well as color.

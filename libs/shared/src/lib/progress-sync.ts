@@ -1,7 +1,7 @@
 import { isResumeCode } from './resume-code';
 
 /**
- * What travels between the browser and the progress server under a resume code (ADR 0017):
+ * What travels between the browser and the progress server under a resume code (ADR 0018):
  * lesson ids only. Never anything about the child.
  */
 export interface SyncedProgress {

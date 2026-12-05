@@ -1,4 +1,4 @@
-// The Ask Dot API server (ADR 0012) and resume-code sync (ADR 0017). Run it with `npm run api` (reads apps/api/.env if present).
+// The Ask Dot API server (ADR 0012) and resume-code sync (ADR 0018). Run it with `npm run api` (reads apps/api/.env if present).
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { serve } from '@hono/node-server';
@@ -11,7 +11,7 @@ import type { ChatProvider } from './providers/provider';
 import { SqliteProgressRepository } from './progress/sqlite-repository';
 import { RateLimiter } from './rate-limit';
 
-/** Codes nobody used for this long are forgotten at start-up (ADR 0017). */
+/** Codes nobody used for this long are forgotten at start-up (ADR 0018). */
 const KEEP_PROGRESS_MS = 365 * 24 * 60 * 60 * 1000;
 
 const config = readConfig(process.env);

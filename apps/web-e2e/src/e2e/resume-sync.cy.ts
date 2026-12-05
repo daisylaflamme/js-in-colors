@@ -1,5 +1,5 @@
 /**
- * Resume-code sync (ADR 0017) on Home, against a live build (where the progress server runs):
+ * Resume-code sync (ADR 0018) on Home, against a live build (where the progress server runs):
  *   CYPRESS_chatMode=live npx nx e2e web-e2e --configuration=live --spec src/e2e/resume-sync.cy.ts
  * The progress server is faked with cy.intercept. Other builds have no "Use my code" button
  * (home.cy.ts checks the Pages-like build).

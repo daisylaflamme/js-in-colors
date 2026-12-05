@@ -1,6 +1,6 @@
 # 0001. Anonymous-first, local-first progress
 
-- Status: Accepted (storage choice refined by [0008](0008-local-progress-and-settings.md); the sync milestone is [0017](0017-resume-code-sync.md))
+- Status: Accepted (storage choice refined by [0008](0008-local-progress-and-settings.md); the sync milestone is [0018](0018-resume-code-sync.md))
 - Date: 2026-11-02
 
 ## Context

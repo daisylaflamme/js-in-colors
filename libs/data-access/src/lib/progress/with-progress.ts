@@ -15,7 +15,7 @@ import { parseProgress, PROGRESS_STORAGE, type SavedProgress } from './progress-
 import { PROGRESS_SYNC } from './progress-sync';
 
 export interface ProgressState {
-  /** Shown on Home and in the menu. Where the progress server runs, it brings progress back (ADR 0017). */
+  /** Shown on Home and in the menu. Where the progress server runs, it brings progress back (ADR 0018). */
   readonly resumeCode: string;
   readonly finishedIds: readonly string[];
   /** The last ready lesson the child opened. */
@@ -49,7 +49,7 @@ export function withProgress() {
       const sync = inject(PROGRESS_SYNC);
       return {
         /**
-         * This build has a progress server, so a resume code can bring progress back (ADR 0017).
+         * This build has a progress server, so a resume code can bring progress back (ADR 0018).
          * The sync code itself lives in `@jic/data-access/sync`, out of builds without it.
          */
         syncAvailable: computed(() => !!sync),

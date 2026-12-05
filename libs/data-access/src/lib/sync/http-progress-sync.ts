@@ -26,7 +26,7 @@ export const SYNC_FETCH = new InjectionToken<typeof fetch>('SyncFetch', {
   factory: () => (input, init) => fetch(input, init),
 });
 
-/** The progress server over HTTP (apps/api, ADR 0017). Never throws on load; save rejects on failure. */
+/** The progress server over HTTP (apps/api, ADR 0018). Never throws on load; save rejects on failure. */
 export function httpProgressSync(url: string, doFetch: typeof fetch): ProgressSync {
   const at = (code: string) => `${url}/${encodeURIComponent(code)}`;
   return {

@@ -33,7 +33,7 @@ export const SYNC_RETRY_MS = 2_000;
 export type SyncState = 'off' | 'saving' | 'saved' | 'offline';
 
 /**
- * Autosave of progress to the progress server (ADR 0017). Started by provideProgressSync(), so
+ * Autosave of progress to the progress server (ADR 0018). Started by provideProgressSync(), so
  * builds without sync never ship it. Saves after changes settle, only once the child has opened
  * or finished a lesson, and retries a failed save a few times with growing waits.
  */

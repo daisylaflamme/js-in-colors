@@ -82,7 +82,7 @@ export class HomePage {
   private readonly theme = this.store.selectSignal(selectTheme);
   protected readonly themeWord = computed(() => THEME_WORDS[this.theme()]);
   protected readonly copyState = signal<CopyState>('idle');
-  /** "Use my code" (ADR 0017): the dialog, and how the last try went. */
+  /** "Use my code" (ADR 0018): the dialog, and how the last try went. */
   protected readonly restoreOpen = signal(false);
   protected readonly restoreStatus = signal<ResumeCodeStatus>('idle');
   /** Said once after progress comes back (the dialog has closed; the path and greeting update in place). */

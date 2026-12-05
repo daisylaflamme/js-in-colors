@@ -45,7 +45,7 @@ for (const vp of VIEWPORTS) {
         .should('contain.text', 'Start: Hello, JavaScript!')
         .and('have.attr', 'href', '/lesson/hello');
       cy.get('nav[aria-label="Lessons"]').should('not.exist'); // Home has no lesson menu
-      // No progress server in this build (like the public site): no "Use my code" (ADR 0017).
+      // No progress server in this build (like the public site): no "Use my code" (ADR 0018).
       cy.get('button.use-code').should('not.exist');
       cy.get('jic-color-path li').should('have.length', 11);
       cy.get('jic-color-path [aria-current="step"]').should('contain.text', 'Hello, JavaScript!');

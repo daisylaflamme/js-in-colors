@@ -8,7 +8,7 @@ interface Row {
 }
 
 /**
- * Progress in one SQLite file, with Node's built-in `node:sqlite` (no dependency, ADR 0017).
+ * Progress in one SQLite file, with Node's built-in `node:sqlite` (no dependency, ADR 0018).
  * One table: the code, the finished lesson ids (JSON), the last lesson, and when it last changed.
  * Nothing else: no address, no device, no name.
  */

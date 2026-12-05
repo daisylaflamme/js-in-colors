@@ -11,7 +11,7 @@ export interface ApiConfig {
   readonly dailyCap: number;
   /** The only browser origin allowed to call the API (CORS). */
   readonly allowedOrigin: string;
-  /** Resume-code sync (ADR 0017): the SQLite file, and its limits per client and for everyone per day. */
+  /** Resume-code sync (ADR 0018): the SQLite file, and its limits per client and for everyone per day. */
   readonly progressDbPath: string;
   readonly syncLookups: Limits;
   readonly syncSaves: Limits;

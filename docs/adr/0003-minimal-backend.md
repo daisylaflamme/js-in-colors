@@ -1,6 +1,6 @@
 # 0003. Minimal backend in version 1
 
-- Status: Accepted (amended by [0012](0012-ask-dot-live-mode.md): the chat proxy is plain HTTP streaming, not GraphQL; and by [0015](0015-no-graphql-or-d3-in-version-1.md): no GraphQL client or MSW in version 1; and by [0017](0017-resume-code-sync.md): one SQLite file in `apps/api` for resume-code sync)
+- Status: Accepted (amended by [0012](0012-ask-dot-live-mode.md): the chat proxy is plain HTTP streaming, not GraphQL; and by [0015](0015-no-graphql-or-d3-in-version-1.md): no GraphQL client or MSW in version 1; and by [0018](0018-resume-code-sync.md): one SQLite file in `apps/api` for resume-code sync)
 - Date: 2026-11-02
 
 ## Context
