@@ -45,4 +45,4 @@ Checked on the provider's own pages on 2026-11-05 (they change often, so check a
 - Word-by-word checking delays each word by at most one token, which a child won't notice, and a bad word is never shown.
 - The blocklist and the personal-details patterns are simple and can over-trigger. That's the safe side; the prompt is the main guard, and these are the backstop.
 - Rate limits live in memory: they reset on restart and aren't shared between instances. That's fine for a small demo; a hosted version would need a shared store (a new decision).
-- Hosting live mode publicly is a separate decision. Until then it runs locally.
+- Hosting live mode publicly is a separate decision: [ADR 0019](0019-host-the-api-on-fly.md) (Fly.io).

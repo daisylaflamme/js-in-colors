@@ -11,6 +11,11 @@ export interface ApiConfig {
   readonly dailyCap: number;
   /** The only browser origin allowed to call the API (CORS). */
   readonly allowedOrigin: string;
+  /**
+   * The header the host's proxy puts the caller's address in (`Fly-Client-IP` on Fly.io, ADR 0019).
+   * Unset (locally): the connection's address. Never set it where clients can reach the server directly.
+   */
+  readonly clientIpHeader: string | undefined;
   /** Resume-code sync (ADR 0018): the SQLite file, and its limits per client and for everyone per day. */
   readonly progressDbPath: string;
   readonly syncLookups: Limits;
@@ -54,6 +59,7 @@ export function readConfig(env: Record<string, string | undefined>): ApiConfig {
     perDay: count(env['CHAT_PER_DAY'], DEFAULTS.perDay),
     dailyCap: count(env['CHAT_DAILY_CAP'], DEFAULTS.dailyCap),
     allowedOrigin: env['CHAT_ALLOWED_ORIGIN']?.trim() || DEFAULTS.allowedOrigin,
+    clientIpHeader: env['CLIENT_IP_HEADER']?.trim() || undefined,
     progressDbPath: env['PROGRESS_DB_PATH']?.trim() || DEFAULTS.progressDbPath,
     syncLookups: {
       perMinute: count(env['SYNC_LOOKUPS_PER_MINUTE'], DEFAULTS.syncLookups.perMinute),

@@ -1,0 +1,13 @@
+# Only what the API container needs (Dockerfile). Everything else, including .env files, stays out.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!tools/content/ts-resolve.mjs
+!libs/shared/package.json
+!libs/shared/src/**
+!apps/api/package.json
+!apps/api/src/**
+**/*.spec.ts
+**/.env
+**/.env.*

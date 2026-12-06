@@ -2,7 +2,9 @@ name: Deploy to GitHub Pages
 
 # The public site (ADR 0016): the prerendered static build, served under /js-in-colors/.
 # Deploys only after CI has passed on main, so a red build never goes live. Ask Dot is in demo
-# mode there (no server, no AI, no key); live mode stays local.
+# mode there and progress stays on the device, until the API is hosted (docs/hosting.md, ADR 0019):
+# then the repository variable LIVE_API=true builds the github-pages-live configuration, which
+# talks to it (live Ask Dot and resume-code sync).
 on:
   workflow_run:
     workflows: [CI]
@@ -44,8 +46,14 @@ jobs:
           CYPRESS_INSTALL_BINARY: 0
 
       - name: Build every page for /js-in-colors/, plus 404.html
+        env:
+          # Settings → Secrets and variables → Actions → Variables. Not a secret: the API's address is public.
+          LIVE_API: ${{ vars.LIVE_API }}
         run: |
-          npx nx build web --configuration=github-pages
+          config=github-pages
+          if [ "$LIVE_API" = "true" ]; then config=github-pages-live; fi
+          echo "Building with --configuration=$config"
+          npx nx build web --configuration=$config
           node tools/prerender/fallback-page.mjs dist/apps/web/browser
 
       - name: Check the output before publishing
@@ -56,6 +64,14 @@ jobs:
             grep -q '<base href="/js-in-colors/">' "$page" || { echo "wrong base href in $page"; exit 1; }
           done
           echo "All pages present with the /js-in-colors/ base."
+
+      - name: Check the hosted API answers (live builds only)
+        if: vars.LIVE_API == 'true'
+        run: |
+          origin=$(sed -n "s/.*API_ORIGIN = '\(https:[^']*\)';.*/\1/p" apps/web/src/environments/api-origin.pages.ts)
+          test -n "$origin" || { echo "no https API_ORIGIN in api-origin.pages.ts"; exit 1; }
+          # A warning, not a failure: the site still works without the API (demo answers, progress on the device).
+          curl -sf --max-time 30 "$origin/api/health" || echo "::warning::$origin/api/health did not answer"
 
       - uses: actions/configure-pages@v5
 

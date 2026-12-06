@@ -21,6 +21,7 @@ Short records of decisions that shape the project. One decision per file, number
 | [0015](0015-no-graphql-or-d3-in-version-1.md)        | Version 1 without GraphQL or D3                                      | Accepted |
 | [0016](0016-host-on-github-pages.md)                 | Host the public site on GitHub Pages                                 | Accepted |
 | [0018](0018-resume-code-sync.md)                     | Resume-code sync: progress on a small server, in SQLite              | Accepted |
+| [0019](0019-host-the-api-on-fly.md)                  | Host the API on Fly.io, one machine with a volume                    | Accepted |
 
 ## Template
 

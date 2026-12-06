@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { createApp } from './app';
+import { clientAddressFrom } from './client-address';
 import { readConfig } from './config';
 import { DemoProvider } from './providers/demo';
 import { availableModels, GroqProvider } from './providers/groq';
@@ -29,7 +30,7 @@ const app = createApp({
   config,
   provider,
   limiter: new RateLimiter(config),
-  clientAddress: (c) => getConnInfo(c).remote.address ?? 'unknown',
+  clientAddress: clientAddressFrom(config.clientIpHeader, (c) => getConnInfo(c).remote.address),
   sync: {
     repository,
     lookups: new RateLimiter(config.syncLookups),
@@ -50,7 +51,7 @@ if (provider.name === 'groq' && config.groqApiKey) {
   });
 }
 
-serve({ fetch: app.fetch, port: config.port }, (info) => {
+const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   const how =
     provider.name === 'groq'
       ? `Groq (${config.groqModel})`
@@ -58,3 +59,18 @@ serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`Ask Dot API on http://localhost:${info.port}, answering with ${how}.`);
   console.log(`Resume-code progress is kept in ${config.progressDbPath}.`);
 });
+
+// The host stops the server with a signal on a deploy or restart (Fly sends SIGINT by default, others
+// SIGTERM): finish what is in flight, then close the SQLite file. An open chat stream can hold
+// server.close up, so after 4 s (Fly kills at 5 s) the file is closed anyway. Committed data is
+// safe either way: SQLite replays its write-ahead log on the next start.
+const stop = () => {
+  repository.close();
+  process.exit(0);
+};
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    server.close(stop);
+    setTimeout(stop, 4_000).unref();
+  });
+}

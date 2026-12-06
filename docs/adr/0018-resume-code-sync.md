@@ -26,7 +26,7 @@ Every device makes its own resume code (`blue-fox-42`) and keeps progress in the
   - "Use my code" on Home opens a modal form. A typed code is forgiven for spaces and capitals. On success this device switches to that code and keeps its own finished lessons too, so nothing is lost on either side and no confirmation step is needed.
   - All sync code (autosave, restore, the HTTP client) is in `@jic/data-access/sync`. The `live` build adds it by swapping `apps/web/src/environments/sync-providers.ts`, so other builds do not contain it. The store only knows the `PROGRESS_SYNC` token (null means no sync); tests replace it or `SYNC_FETCH`.
   - A save the server refuses with "too many" is not retried; the next change tries again.
-- **Where it runs:** only where `apps/api` runs, which is the `live` build configuration (`npm run api` + `npm run start:live`). The public GitHub Pages site is static, so it has no button and no requests, and progress stays on the device as before. Hosting the API publicly (and a shared store for limits, ADR 0012) is a separate decision.
+- **Where it runs:** only where `apps/api` runs, which is the `live` build configuration (`npm run api` + `npm run start:live`). The public GitHub Pages site is static, so it has no button and no requests, and progress stays on the device as before. Hosting the API publicly is [ADR 0019](0019-host-the-api-on-fly.md) (Fly.io, one machine with a volume); a shared store for limits is still for later (ADR 0012).
 
 ## Consequences
 
