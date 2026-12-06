@@ -34,6 +34,9 @@ __screenshots__/
 vitest.config.*.timestamp*
 .vitest
 
+# resume-code progress (apps/api, ADR 0018)
+apps/api/data/
+
 # generated from content/ by tools/content/build-content.ts
 libs/data-access/src/generated/
 lighthouse-reports/

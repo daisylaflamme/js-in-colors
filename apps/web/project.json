@@ -60,6 +60,36 @@
           "outputHashing": "all",
           "baseHref": "/js-in-colors/"
         },
+        "github-pages-live": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "380kb",
+              "maximumError": "400kb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "6kb",
+              "maximumError": "10kb"
+            }
+          ],
+          "outputHashing": "all",
+          "baseHref": "/js-in-colors/",
+          "fileReplacements": [
+            {
+              "replace": "apps/web/src/environments/chat-mode.ts",
+              "with": "apps/web/src/environments/chat-mode.live.ts"
+            },
+            {
+              "replace": "apps/web/src/environments/sync-providers.ts",
+              "with": "apps/web/src/environments/sync-providers.live.ts"
+            },
+            {
+              "replace": "apps/web/src/environments/api-origin.ts",
+              "with": "apps/web/src/environments/api-origin.pages.ts"
+            }
+          ]
+        },
         "development": {
           "optimization": false,
           "extractLicenses": false,
@@ -73,6 +103,10 @@
             {
               "replace": "apps/web/src/environments/chat-mode.ts",
               "with": "apps/web/src/environments/chat-mode.live.ts"
+            },
+            {
+              "replace": "apps/web/src/environments/sync-providers.ts",
+              "with": "apps/web/src/environments/sync-providers.live.ts"
             }
           ]
         }

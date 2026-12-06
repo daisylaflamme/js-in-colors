@@ -1,0 +1,337 @@
+import { TestBed } from '@angular/core/testing';
+import type { Course, SyncedProgress } from '@jic/shared';
+import { CourseStore } from '../course.store';
+import { LESSON_SOURCE } from '../lesson-source';
+import {
+  PROGRESS_SYNC,
+  type ProgressSync,
+  type SyncLoadResult,
+  SyncRestingError,
+  SyncUnknownCodeError,
+} from '../progress/progress-sync';
+import { memoryProgressStorage } from '../testing/memory-progress-storage';
+import { httpProgressSync } from './http-progress-sync';
+import { ProgressAutosave, SYNC_DEBOUNCE_MS, SYNC_RETRY_MS } from './progress-autosave';
+import { ResumeCodeRestore } from './resume-code-restore';
+
+const course: Course = {
+  lessons: [
+    { id: 'hello', title: 'Hello', topic: 'Intro', concept: 'intro', status: 'ready' },
+    { id: 'output', title: 'Say it', topic: 'Output', concept: 'string', status: 'ready' },
+    { id: 'jars', title: 'Jars', topic: 'Variables', concept: 'variable', status: 'ready' },
+    { id: 'loops', title: 'Loops', topic: 'Loops', concept: 'number', status: 'ready' },
+  ],
+};
+
+/** Progress already on this device; `onServer` says whether the server issued its code. */
+const here = (finishedIds: string[], lastLessonId: string | null = null, onServer = true) => ({
+  v: 1,
+  resumeCode: 'brave-otter-37',
+  finishedIds,
+  lastLessonId,
+  codeOnServer: onServer,
+});
+
+/** A fake progress server: issues codes in turn, records saves, answers loads from `answer`. */
+function fakeSync(answer: SyncLoadResult = { kind: 'not-found' }) {
+  const saves: { code: string; progress: SyncedProgress }[] = [];
+  const claims: SyncedProgress[] = [];
+  const issued = ['red-owl-17', 'gold-yak-55'];
+  const fail = { times: 0, resting: false, unknown: false, claimDelayMs: 0 };
+  const failing = () => {
+    if (fail.resting) throw new SyncRestingError();
+    if (fail.times > 0) {
+      fail.times--;
+      throw new Error('down');
+    }
+  };
+  const sync: ProgressSync = {
+    load: vi.fn(async () => answer),
+    claim: vi.fn(async (progress: SyncedProgress) => {
+      if (fail.claimDelayMs) await new Promise((done) => setTimeout(done, fail.claimDelayMs));
+      failing();
+      claims.push(progress);
+      return issued.shift() ?? 'last-code-99';
+    }),
+    save: vi.fn(async (code: string, progress: SyncedProgress) => {
+      failing();
+      if (fail.unknown) throw new SyncUnknownCodeError();
+      saves.push({ code, progress });
+    }),
+  };
+  return { sync, saves, claims, fail };
+}
+
+function setup(initial: unknown, sync: ProgressSync | null) {
+  const memory = memoryProgressStorage(initial);
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: LESSON_SOURCE, useValue: { course, loaders: {} } },
+      memory.provider,
+      { provide: PROGRESS_SYNC, useValue: sync },
+    ],
+  });
+  const store = TestBed.inject(CourseStore);
+  const autosave = TestBed.inject(ProgressAutosave);
+  autosave.start(); // what provideProgressSync() does at start-up
+  return { store, autosave, box: memory.box, restore: TestBed.inject(ResumeCodeRestore) };
+}
+
+describe('resume-code sync: autosave and restore', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('does nothing without a progress server (the public site)', async () => {
+    const { store, autosave, restore } = setup(here(['hello'], null, false), null);
+    expect(store.syncAvailable()).toBe(false);
+    expect(store.shownResumeCode()).toBe('brave-otter-37');
+    store.markFinished('output');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 5);
+    expect(autosave.state()).toBe('off');
+    expect(await restore.restore('blue-fox-42')).toBe('offline');
+  });
+
+  it('asks the server for a code on the first save, then uses it', async () => {
+    const { sync, saves, claims } = fakeSync();
+    const { store, autosave, box } = setup(here(['hello'], null, false), sync);
+    // The code made on this device is only a label: it is not shown until the server issues one.
+    expect(store.shownResumeCode()).toBe('');
+    store.markOpened('output');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(claims).toEqual([{ finishedIds: ['hello'], lastLessonId: 'output' }]);
+    expect(store.resumeCode()).toBe('red-owl-17');
+    expect(store.shownResumeCode()).toBe('red-owl-17');
+    expect(box.saved).toMatchObject({ resumeCode: 'red-owl-17', codeOnServer: true });
+    expect(autosave.state()).toBe('saved');
+
+    // Taking on the new code is not a change worth sending.
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 3);
+    expect(saves).toEqual([]);
+
+    store.markFinished('output');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(saves).toEqual([
+      { code: 'red-owl-17', progress: { finishedIds: ['hello', 'output'], lastLessonId: 'output' } },
+    ]);
+    expect(sync.claim).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves once after changes settle, including what was loaded at start', async () => {
+    const { sync, saves } = fakeSync();
+    const { store, autosave } = setup(here(['hello']), sync);
+    expect(store.syncAvailable()).toBe(true);
+    expect(store.shownResumeCode()).toBe('brave-otter-37');
+    store.markFinished('output');
+    store.markOpened('jars');
+    expect(saves).toEqual([]);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(saves).toEqual([
+      { code: 'brave-otter-37', progress: { finishedIds: ['hello', 'output'], lastLessonId: 'jars' } },
+    ]);
+    expect(sync.claim).not.toHaveBeenCalled();
+    expect(autosave.state()).toBe('saved');
+  });
+
+  it('keeps a brand-new visitor off the server until they do something', async () => {
+    const { sync, claims } = fakeSync();
+    const { store } = setup(null, sync);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 2);
+    expect(sync.claim).not.toHaveBeenCalled();
+    store.markOpened('hello');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(claims).toHaveLength(1);
+  });
+
+  it('never asks for a second code while the first is on its way', async () => {
+    const { sync, saves, fail } = fakeSync();
+    fail.claimDelayMs = SYNC_DEBOUNCE_MS * 3;
+    const { store } = setup(here([], null, false), sync);
+    store.markOpened('hello');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    store.markFinished('hello'); // while the claim is still waiting for the server
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 4);
+    expect(sync.claim).toHaveBeenCalledTimes(1);
+    expect(store.resumeCode()).toBe('red-owl-17');
+    expect(saves.at(-1)).toEqual({
+      code: 'red-owl-17',
+      progress: { finishedIds: ['hello'], lastLessonId: 'hello' },
+    });
+  });
+
+  it('keeps a code restored while a claim was on its way', async () => {
+    const { sync, fail } = fakeSync({
+      kind: 'found',
+      progress: { finishedIds: ['jars'], lastLessonId: 'jars' },
+    });
+    fail.claimDelayMs = SYNC_DEBOUNCE_MS * 3;
+    const { store, restore } = setup(here(['hello'], null, false), sync);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS); // the claim starts
+    expect(await restore.restore('blue-fox-42')).toBe('restored');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 4); // the claim answers
+    expect(sync.claim).toHaveBeenCalledTimes(1);
+    expect(store.resumeCode()).toBe('blue-fox-42');
+    expect(sync.save).toHaveBeenLastCalledWith('blue-fox-42', {
+      finishedIds: ['hello', 'jars'],
+      lastLessonId: 'jars',
+    });
+  });
+
+  it('sends a later change that happens to match what the claim sent', async () => {
+    const { sync, saves } = fakeSync();
+    const { store } = setup(here(['hello'], 'hello', false), sync);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS); // claimed with lastLessonId 'hello'
+    store.markOpened('output');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    store.markOpened('hello'); // back to exactly what the claim sent
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(saves.map((s) => s.progress.lastLessonId)).toEqual(['output', 'hello']);
+  });
+
+  it('gets a new code when the server has forgotten this one', async () => {
+    const { sync, claims, fail } = fakeSync();
+    fail.unknown = true;
+    const { store } = setup(here(['hello']), sync);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(sync.save).toHaveBeenCalledWith('brave-otter-37', expect.anything());
+    expect(claims).toEqual([{ finishedIds: ['hello'], lastLessonId: null }]);
+    expect(store.resumeCode()).toBe('red-owl-17');
+  });
+
+  it('retries a failed save with growing waits, then says offline', async () => {
+    const { sync, saves, fail } = fakeSync();
+    fail.times = 10;
+    const { store, autosave } = setup(here(['hello']), sync);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(autosave.state()).toBe('saving');
+    await vi.advanceTimersByTimeAsync(SYNC_RETRY_MS * (1 + 2 + 4));
+    expect(sync.save).toHaveBeenCalledTimes(4);
+    expect(autosave.state()).toBe('offline');
+    expect(saves).toEqual([]);
+
+    fail.times = 1;
+    store.markFinished('output');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS + SYNC_RETRY_MS);
+    expect(autosave.state()).toBe('saved');
+    expect(saves).toHaveLength(1);
+  });
+
+  it('does not retry when the server asks to wait', async () => {
+    const { sync, fail } = fakeSync();
+    fail.resting = true;
+    const { store, autosave } = setup(here(['hello'], null, false), sync);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS + SYNC_RETRY_MS * 8);
+    expect(sync.claim).toHaveBeenCalledTimes(1);
+    expect(autosave.state()).toBe('offline');
+    expect(store.shownResumeCode()).toBe('');
+  });
+
+  it('brings progress back under a typed code and keeps this device’s too', async () => {
+    const { sync, saves } = fakeSync({
+      kind: 'found',
+      progress: { finishedIds: ['output', 'jars', 'gone-lesson'], lastLessonId: 'loops' },
+    });
+    const { store, box, restore } = setup(here(['hello'], 'output', false), sync);
+    expect(await restore.restore('  Blue Fox 42 ')).toBe('restored');
+    expect(sync.load).toHaveBeenCalledWith('blue-fox-42');
+    expect(store.resumeCode()).toBe('blue-fox-42');
+    expect(store.shownResumeCode()).toBe('blue-fox-42');
+    expect(store.finishedIds()).toEqual(['hello', 'output', 'jars']);
+    expect(store.lastLessonId()).toBe('loops');
+    expect(box.saved).toMatchObject({
+      resumeCode: 'blue-fox-42',
+      finishedIds: ['hello', 'output', 'jars'],
+      codeOnServer: true,
+    });
+
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(saves.at(-1)).toEqual({
+      code: 'blue-fox-42',
+      progress: { finishedIds: ['hello', 'output', 'jars'], lastLessonId: 'loops' },
+    });
+    // The restored code came from the server: no new code is asked for.
+    expect(sync.claim).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing when the code is wrong, unknown, or the server is busy or away', async () => {
+    for (const [answer, expected] of [
+      [{ kind: 'not-found' }, 'not-found'],
+      [{ kind: 'resting' }, 'resting'],
+      [{ kind: 'offline' }, 'offline'],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const { store, restore } = setup(here(['hello']), fakeSync(answer).sync);
+      expect(await restore.restore('blue-fox-42')).toBe(expected);
+      expect(store.resumeCode()).toBe('brave-otter-37');
+      expect(store.finishedIds()).toEqual(['hello']);
+    }
+    TestBed.resetTestingModule();
+    const { sync } = fakeSync();
+    const { restore } = setup(here([]), sync);
+    expect(await restore.restore('my name is Sam')).toBe('invalid');
+    expect(sync.load).not.toHaveBeenCalled();
+  });
+});
+
+describe('httpProgressSync', () => {
+  const respond = (status: number, body?: unknown) =>
+    vi.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status }));
+
+  it('loads progress and tells apart not found, busy and away', async () => {
+    const ok = respond(200, { finishedIds: ['hello'], lastLessonId: null });
+    expect(await httpProgressSync('/api/progress', ok).load('blue-fox-42')).toEqual({
+      kind: 'found',
+      progress: { finishedIds: ['hello'], lastLessonId: null },
+    });
+    expect(ok).toHaveBeenCalledWith(
+      '/api/progress/blue-fox-42',
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+    expect(await httpProgressSync('/p', respond(404)).load('blue-fox-42')).toEqual({ kind: 'not-found' });
+    expect(await httpProgressSync('/p', respond(429)).load('blue-fox-42')).toEqual({ kind: 'resting' });
+    expect(await httpProgressSync('/p', respond(500)).load('blue-fox-42')).toEqual({ kind: 'offline' });
+    expect(await httpProgressSync('/p', respond(200, { name: 'Sam' })).load('blue-fox-42')).toEqual({
+      kind: 'offline',
+    });
+    const down = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    expect(await httpProgressSync('/p', down).load('blue-fox-42')).toEqual({ kind: 'offline' });
+  });
+
+  it('saves lesson ids only, and says when the server did not keep them', async () => {
+    const ok = respond(204);
+    await httpProgressSync('/api/progress', ok).save('blue-fox-42', {
+      finishedIds: ['hello'],
+      lastLessonId: 'output',
+    });
+    const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/progress/blue-fox-42');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ finishedIds: ['hello'], lastLessonId: 'output' });
+    const empty = { finishedIds: [], lastLessonId: null };
+    await expect(httpProgressSync('/p', respond(429)).save('blue-fox-42', empty)).rejects.toBeInstanceOf(
+      SyncRestingError,
+    );
+    await expect(httpProgressSync('/p', respond(500)).save('blue-fox-42', empty)).rejects.toThrow();
+    await expect(httpProgressSync('/p', respond(404)).save('blue-fox-42', empty)).rejects.toBeInstanceOf(
+      SyncUnknownCodeError,
+    );
+  });
+
+  it('asks for a new code with lesson ids only, and checks what comes back', async () => {
+    const ok = respond(201, { code: 'red-owl-17' });
+    const progress = { finishedIds: ['hello'], lastLessonId: 'output' };
+    expect(
+      await httpProgressSync('/api/progress', ok).claim({ ...progress, name: 'Sam' } as SyncedProgress),
+    ).toBe('red-owl-17');
+    const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/progress');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual(progress);
+    await expect(httpProgressSync('/p', respond(429)).claim(progress)).rejects.toBeInstanceOf(
+      SyncRestingError,
+    );
+    await expect(httpProgressSync('/p', respond(503)).claim(progress)).rejects.toThrow();
+    await expect(httpProgressSync('/p', respond(201, { code: '<b>' })).claim(progress)).rejects.toThrow();
+  });
+});

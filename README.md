@@ -4,7 +4,7 @@ A web app that introduces young children (about 6 to 12) to JavaScript **ideas**
 
 It is also a front-end portfolio project: modern Angular, a real design system, accessibility, animation and tests, built with Claude Code.
 
-**Try it: [daisylaflamme.github.io/js-in-colors](https://daisylaflamme.github.io/js-in-colors/)** (Ask Dot runs in demo mode there).
+**Try it: [daisylaflamme.github.io/js-in-colors](https://daisylaflamme.github.io/js-in-colors/)** (Ask Dot runs in demo mode there, unless the hosted API is switched on: [ADR 0019](docs/adr/0019-host-the-api-on-fly.md)).
 
 ![The lesson screen on desktop](docs/mockups/01-lesson-default.png)
 
@@ -62,14 +62,14 @@ The full command list is in [CLAUDE.md](CLAUDE.md#commands). Every merge to `mai
 
 The learners are children, so the rules are strict ([ADR 0001](docs/adr/0001-anonymous-first-local-first-progress.md)):
 
-- No account and no login. Progress stays in the browser, under a random resume code such as `blue-fox-42` that says nothing about the child ([ADR 0008](docs/adr/0008-local-progress-and-settings.md)).
-- No personal data, no analytics, no tracking, no cookies, no third-party scripts or CDN assets. The public site is hosted on GitHub Pages; like any web host, GitHub logs visitors' IP addresses for security ([ADR 0016](docs/adr/0016-host-on-github-pages.md)).
+- No account and no login. Progress stays in the browser, under a random resume code such as `blue-fox-42` that says nothing about the child ([ADR 0008](docs/adr/0008-local-progress-and-settings.md)). Where the small server runs (live mode; on the public site only once the hosted API is switched on, [ADR 0019](docs/adr/0019-host-the-api-on-fly.md)), the code also brings progress back on another device: the server issues each code itself (so no two devices share one), keeps lesson ids only, in one SQLite file, never logs a code, and only ever adds to what is saved ([ADR 0018](docs/adr/0018-resume-code-sync.md)).
+- No personal data, no analytics, no tracking, no cookies, no third-party scripts or CDN assets. The public site is hosted on GitHub Pages; like any web host, GitHub logs visitors' IP addresses for security ([ADR 0016](docs/adr/0016-host-on-github-pages.md)). Once the API is hosted on Fly.io ([ADR 0019](docs/adr/0019-host-the-api-on-fly.md), [how to](docs/hosting.md)), Fly sees visitors' addresses the same way; the API keeps none of them, only a salted hash in memory for rate limits.
 - The certificate name is typed and rendered on the device, never sent anywhere and never stored, not even in the browser ([ADR 0010](docs/adr/0010-certificate.md)).
 - Ask Dot keeps the chat in memory only and catches names, emails and addresses before anything is sent. Demo mode makes no request at all; live mode reaches the AI only through a server-side proxy, and the key stays on the server ([How Ask Dot stays safe](#how-ask-dot-stays-safe)).
 
 ## How Ask Dot stays safe
 
-Ask Dot is the chat (mockup 09). **The public site runs in demo mode**: pre-written, reviewed answers in the browser. It costs nothing, can't break or say something unsafe, and works instantly. A **live mode** with a real AI is optional. It runs through a small server (`apps/api`), so the key never reaches the browser ([ADR 0012](docs/adr/0012-ask-dot-live-mode.md), [ADR 0013](docs/adr/0013-ask-dot-live-model-and-care.md)).
+Ask Dot is the chat (mockup 09). **The public site runs in demo mode** until the hosted API is switched on ([ADR 0019](docs/adr/0019-host-the-api-on-fly.md)): pre-written, reviewed answers in the browser. It costs nothing, can't break or say something unsafe, and works instantly. A **live mode** with a real AI is optional. It runs through a small server (`apps/api`), so the key never reaches the browser ([ADR 0012](docs/adr/0012-ask-dot-live-mode.md), [ADR 0013](docs/adr/0013-ask-dot-live-model-and-care.md)).
 
 **One interface, swappable providers.**
 

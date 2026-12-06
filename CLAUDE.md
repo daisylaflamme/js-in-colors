@@ -8,7 +8,7 @@ This is a public **front-end portfolio project**. Its job is to show modern Angu
 
 Angular (standalone, signals, zoneless where supported) · NgRx (`@ngrx/signals` SignalStore for feature state; classic Store + Effects for cross-cutting state) · RxJS · Storybook · Cypress (E2E and component tests) · SCSS with CSS custom-property design tokens · Nx monorepo · TypeScript everywhere.
 
-Backend (kept small, version 1): `apps/api`, one tiny Hono server for the Ask Dot chat proxy (plain HTTP streaming, ADR 0012). No GraphQL, Apollo or MSW in version 1, and no D3 (ADR 0015): lessons are compiled YAML, visuals are hand-built SVG components. **No database, no Python, no real auth in version 1.** Postgres and a real API are optional later milestones. See `docs/adr/0003-minimal-backend.md`.
+Backend (kept small, version 1): `apps/api`, one tiny Hono server for the Ask Dot chat proxy (plain HTTP streaming, ADR 0012) and resume-code sync (one SQLite file through Node's built-in `node:sqlite`, ADR 0018). No GraphQL, Apollo or MSW in version 1, and no D3 (ADR 0015): lessons are compiled YAML, visuals are hand-built SVG components. **No database beyond that one SQLite file, no Python, no real auth in version 1.** Postgres and a real API are optional later milestones. See `docs/adr/0003-minimal-backend.md`.
 
 ## Repo layout
 
@@ -83,7 +83,7 @@ docs/mockups        Official mockups (PNG), UI spec, and design-tokens.css
 
 ## Kids' privacy and safety (hard rules)
 
-1. **Anonymous-first.** No login is required to learn. Progress is stored locally (IndexedDB/localStorage). Optional server sync under a random resume code (for example `blue-fox-42`) is a later milestone. See `docs/adr/0001-anonymous-first-local-first-progress.md`.
+1. **Anonymous-first.** No login is required to learn. Progress is stored locally (IndexedDB/localStorage). Optional server sync under a random resume code (for example `blue-fox-42`) exists only where `apps/api` runs, stores lesson ids only, and never logs a code (ADR 0018). See `docs/adr/0001-anonymous-first-local-first-progress.md`.
 2. Collect **no personal data**: no names, emails, or precise location. The certificate name is typed in the browser and rendered client-side. It is **never** sent to or stored on a server.
 3. No analytics or tracking scripts. No third-party embeds or CDN assets.
 4. **Chat content is never persisted or logged.** Keep conversations in memory only.
@@ -166,6 +166,7 @@ npx nx lint <project>
 npx nx build web                        # production build, every page prerendered (ADR 0014); budgets: initial warn 380 kB / error 400 kB
 npx nx run web:static                   # the deployable static site: the build plus 404.html (the Not found page)
 npx nx build web --configuration=github-pages   # the same for GitHub Pages (base /js-in-colors/); .github/workflows/pages.yml deploys it after CI passes on main (ADR 0016)
+npx nx build web --configuration=github-pages-live   # the Pages build with live Ask Dot and sync against the hosted API (api-origin.pages.ts); pages.yml uses it when the repo variable LIVE_API is true (ADR 0019)
 
 # End-to-end (Cypress + cypress-axe; starts the app itself)
 npx nx e2e web-e2e                      # smoke (3 sizes, 3 themes) + Home/progress/settings + every ready lesson with the keyboard and axe per scene + the deep Variables walkthrough + reduced motion
@@ -186,11 +187,11 @@ npx nx graph                            # project graph and module boundaries
 npx nx show project <project>           # every target a project has
 ```
 
-# Ask Dot API (apps/api, ADR 0012). Settings: copy apps/api/.env.example to apps/api/.env (git-ignored)
+# Ask Dot API and resume-code sync (apps/api, ADR 0012, 0018). Settings: copy apps/api/.env.example to apps/api/.env (git-ignored); progress is kept in apps/api/data/progress.db (git-ignored)
 npm run api                             # http://localhost:3333 (demo answers unless CHAT_PROVIDER=groq and GROQ_API_KEY are set)
 npm run chat:eval                       # tricky kid questions against the real provider (needs the key; not in CI)
-npm run start:live                      # the web app in live mode: Ask Dot asks /api/chat (proxied to :3333)
-CYPRESS_chatMode=live npx nx e2e web-e2e --configuration=live --spec src/e2e/ask-dot-live.cy.ts   # live-mode e2e (server faked)
+npm run start:live                      # the web app in live mode: Ask Dot asks /api/chat and progress syncs via /api/progress (proxied to :3333)
+CYPRESS_chatMode=live npx nx e2e web-e2e --configuration=live --spec src/e2e/ask-dot-live.cy.ts   # live-mode e2e (server faked); also resume-sync.cy.ts
 # (with CI=true, nx e2e always starts the CI web server, the demo build: CI starts web:serve:live itself, see ci.yml)
 
 ### Prerendering (ADR 0014)
@@ -207,7 +208,8 @@ CYPRESS_chatMode=live npx nx e2e web-e2e --configuration=live --spec src/e2e/ask
 
 ### Public site (ADR 0016)
 
-- GitHub Pages at https://daisylaflamme.github.io/js-in-colors/, deployed by `pages.yml` only after CI passes on main. Ask Dot is demo there.
+- GitHub Pages at https://daisylaflamme.github.io/js-in-colors/, deployed by `pages.yml` only after CI passes on main. Ask Dot is demo there, and progress stays on the device, until the API is hosted.
+- Hosting the API (ADR 0019, `docs/hosting.md`): Fly.io, exactly one machine (`fly deploy --ha=false`) with a volume at `/data` for SQLite; `Dockerfile`, `.dockerignore` (whitelist: a new file the API needs must be let in) and `fly.toml` are in the repo root. The account steps (`fly launch`, `fly volumes create`, `fly secrets set`) are the owner's. Live builds take the API's address from `apps/web/src/environments/api-origin.ts` ('' = same origin; `api-origin.pages.ts` for Pages), never a hard-coded URL elsewhere. Rate limits count the address in `CLIENT_IP_HEADER` (`Fly-Client-IP`) only when it is set, which is only behind the host's proxy.
 - The site lives under `/js-in-colors/`: always link with `routerLink` (never a hard-coded `href="/..."`), and reference assets relative to the base.
 
 ### Ask Dot server (ADR 0012)
@@ -216,7 +218,7 @@ CYPRESS_chatMode=live npx nx e2e web-e2e --configuration=live --spec src/e2e/ask
 - Every answer goes through `pipeline.ts`: input guards (personal details get the private reply, a child who sounds hurt or sad gets the caring reply; neither reaches a provider), provider, word-by-word output check, length cap, fallback to canned, lesson link. A new provider is one `ChatProvider` adapter and must pass the same tests (`pipeline.spec.ts`, with the tricky questions).
 - A canned fallback must never pass as the AI answering: the pipeline reports it (`onFallback`, a content-free reason), the server logs it and the live eval fails it. The server warns at start-up if `GROQ_MODEL` is not available to the key (ADR 0013).
 - Never log a question, an answer or a provider error message (it can echo the question). Log lines are method, path, status, time and provider; a test checks it.
-- The web app is demo unless built with the `live` configuration (it swaps `apps/web/src/environments/chat-mode.ts`). The page provides `provideChat(CHAT_MODE)`; `LiveChatService` falls back to the demo answers and sets `resting` when the server is busy or down. Only the lazy chat page reads the mode.
+- The web app is demo unless built with the `live` or `github-pages-live` configuration (they swap `apps/web/src/environments/chat-mode.ts`; `github-pages-live` also points at the hosted API, ADR 0019). The page provides `provideChat(CHAT_MODE)`; `LiveChatService` falls back to the demo answers and sets `resting` when the server is busy or down. Only the lazy chat page reads the mode.
 - Keys only in `apps/api/.env` or the host's environment. Never in code, tests, commits or chat.
 
 Windows note: the Nx daemon can crash after a successful run (libuv `UV_HANDLE_CLOSING`, exit 127). If that happens, run with `NX_DAEMON=false`. CI (Linux) is not affected.
@@ -237,7 +239,8 @@ Windows note: the Nx daemon can crash after a successful run (libuv `UV_HANDLE_C
 - Progress: `CourseStore` + `withProgress()` (SignalStore): `markFinished` / `markOpened`, `continueLesson`, `pathLessons`. Saved after every change.
 - Settings: classic NgRx (`settingsFeature`, `SettingsActions`, functional effects, `provideSettings()`). Components read with `store.selectSignal(...)` and dispatch; the effects own storage and the `<html>` attributes. Settings are Calm motion, Text size and Theme (`auto` | `light` | `dark` | `high-contrast`; `auto` leaves `data-theme` off so the OS decides). Theme is on Home and in the lesson menu's "Your progress" card (`themeWord` / `themeCycled`); a new setting also goes in the boot script and `boot-script.spec.ts`.
 - localStorage keys: `jic.progress` (versioned by `PROGRESS_VERSION`), `jic.settings`, `jic.menuOpen`. Never touch storage in components: go through `PROGRESS_STORAGE` / `SETTINGS_STORAGE` (tests: `memoryProgressStorage()`), and get the object with `browserLocalStorage()`, because even reading `window.localStorage` can throw.
-- The resume code is a local key only. There is no restore box until the sync milestone, which needs a new ADR.
+- Resume-code sync (ADR 0018): only in the `live` and `github-pages-live` builds, which swap `apps/web/src/environments/sync-providers.ts` (a file swap, not a flag: an imported constant is not folded, so the code would ship); the public site has none unless the repo variable `LIVE_API` is set (ADR 0019). Everything sync is in `@jic/data-access/sync`: `provideProgressSync()` (sets `PROGRESS_SYNC` and starts `ProgressAutosave`), `ResumeCodeRestore.restore(code)` (merges both sides, then `CourseStore.adoptProgress`); autosave's first save claims a code and calls `adoptServerCode`. Show `CourseStore.shownResumeCode`, never `resumeCode`: with sync, a code made on the device is only a label (`codeOnServer: false`) and is not shown, the HTTP client. The main barrel has only the `PROGRESS_SYNC` token (null = off) and `CourseStore.syncAvailable`; tests fake `SYNC_FETCH` or `PROGRESS_SYNC`. "Use my code" on Home opens `ResumeCodeDialogComponent` (`libs/ui`).
+- Progress server (`apps/api/src/progress/`): `ProgressRepository` (SQLite today; a new store is one adapter passing the same tests). Only the server issues codes: `POST /api/progress` creates one (201 `{ code }`), `POST /api/progress/:code` only adds to an issued code (404 otherwise, which also costs a lookup) and never inserts. Saving only adds finished lessons, never removes. Never log a resume code: the request log prints `/api/progress/:code` (`loggedPath`), and a test checks it. Lookups have a strict per-client limit against guessing.
 - E2E: Cypress does not follow links on a simulated Enter, so Tab to the link and use `followFocusedLink()` (`support/keyboard.ts`). `checkPageA11y` waits for chip rows to settle first.
 
 ### Certificate (ADR 0010)

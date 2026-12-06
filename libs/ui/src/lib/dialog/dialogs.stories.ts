@@ -2,10 +2,11 @@ import type { Meta, StoryObj } from '@storybook/angular';
 import { LessonMenuComponent } from '../lesson-menu/lesson-menu';
 import { LibraryPanelComponent } from '../library-panel/library-panel';
 import { OverlayPanelComponent } from '../overlay-panel/overlay-panel';
+import { ResumeCodeDialogComponent, type ResumeCodeStatus } from '../resume-code/resume-code-dialog';
 import { TipCardComponent } from '../tip-card/tip-card';
 
 /**
- * The three modal dialogs share one focus contract (ModalDialogDirective):
+ * The modal dialogs share one focus contract (ModalDialogDirective):
  * focus moves in, the page behind is inert, Esc or the backdrop closes, focus returns to the opener.
  * Try it with the keyboard: Tab to the button, Enter, then Esc.
  */
@@ -84,4 +85,34 @@ export const MenuOverlay: StoryObj = {
       </div>`,
   }),
   globals: { viewport: { value: 'phone' } },
+};
+
+/**
+ * "Use your resume code" (ADR 0018), on Home where the progress server runs. Pick a status to
+ * see each message; the form itself only sends what was typed.
+ */
+export const ResumeCode: StoryObj<{ status: ResumeCodeStatus; currentCode: string }> = {
+  args: { status: 'idle', currentCode: 'brave-otter-37' },
+  argTypes: {
+    status: {
+      control: 'select',
+      options: ['idle', 'busy', 'invalid', 'not-found', 'resting', 'offline'],
+    },
+    currentCode: { control: 'text' },
+  },
+  render: (args) => ({
+    props: { ...args, open: false },
+    moduleMetadata: { imports: [ResumeCodeDialogComponent] },
+    template: `
+      <div style="padding:24px">
+        <button #opener type="button" (click)="open = true">Use my code</button>
+        <jic-resume-code-dialog
+          [open]="open"
+          [returnFocusTo]="opener"
+          [status]="status"
+          [currentCode]="currentCode"
+          (closed)="open = false"
+        />
+      </div>`,
+  }),
 };

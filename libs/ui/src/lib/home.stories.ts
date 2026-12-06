@@ -52,20 +52,32 @@ export const ColorPath: StoryObj<PathArgs> = {
 
 export const ColorPathNewVisitor: StoryObj<PathArgs> = { ...ColorPath, args: { finished: 0 } };
 
-type PillArgs = { code: string; copyState: 'idle' | 'copied' | 'failed'; copyRequested?: () => void };
+type PillArgs = {
+  code: string;
+  copyState: 'idle' | 'copied' | 'failed';
+  pendingText: string;
+  copyRequested?: () => void;
+};
 
 export const ResumeCode: StoryObj<PillArgs> = {
-  args: { code: 'blue-fox-42', copyState: 'idle' },
+  args: { code: 'blue-fox-42', copyState: 'idle', pendingText: '' },
   argTypes: {
     code: { control: 'text' },
+    pendingText: { control: 'text' },
     copyState: { control: 'inline-radio', options: ['idle', 'copied', 'failed'] },
     copyRequested: { action: 'copyRequested' },
   },
   render: (args) => ({
     props: args,
     moduleMetadata: { imports: [ResumeCodePillComponent] },
-    template: `<jic-resume-code-pill [code]="code" [copyState]="copyState" (copyRequested)="copyRequested()" />`,
+    template: `<jic-resume-code-pill [code]="code" [copyState]="copyState" [pendingText]="pendingText" (copyRequested)="copyRequested()" />`,
   }),
+};
+
+/** Where the server issues codes (ADR 0018), before the first save: no code to copy yet. */
+export const ResumeCodeComing: StoryObj<PillArgs> = {
+  ...ResumeCode,
+  args: { code: '', copyState: 'idle', pendingText: 'Comes after your first lesson' },
 };
 
 type ToggleArgs = { calm: boolean; textSize: string };

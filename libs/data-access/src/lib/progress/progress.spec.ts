@@ -37,7 +37,10 @@ describe('parseProgress', () => {
       resumeCode: 'brave-otter-37',
       finishedIds: ['hello'],
       lastLessonId: 'jars',
+      codeOnServer: false,
     });
+    expect(parseProgress({ ...saved([]), codeOnServer: true }, ids)?.codeOnServer).toBe(true);
+    expect(parseProgress({ ...saved([]), codeOnServer: 'yes' }, ids)?.codeOnServer).toBe(false);
   });
 
   it('starts fresh on missing, malformed or old data', () => {
@@ -66,12 +69,18 @@ describe('localProgressStorage', () => {
   it('round-trips through localStorage with a version', () => {
     localStorage.clear();
     const storage = localProgressStorage(localStorage);
-    storage.write({ resumeCode: 'blue-fox-42', finishedIds: ['hello'], lastLessonId: null });
+    storage.write({
+      resumeCode: 'blue-fox-42',
+      finishedIds: ['hello'],
+      lastLessonId: null,
+      codeOnServer: true,
+    });
     expect(JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? '')).toEqual({
       v: 1,
       resumeCode: 'blue-fox-42',
       finishedIds: ['hello'],
       lastLessonId: null,
+      codeOnServer: true,
     });
     expect(parseProgress(storage.read(), ids)?.finishedIds).toEqual(['hello']);
   });
@@ -88,7 +97,7 @@ describe('localProgressStorage', () => {
     const storage = localProgressStorage(blocked);
     expect(storage.read()).toBeNull();
     expect(() =>
-      storage.write({ resumeCode: 'blue-fox-42', finishedIds: [], lastLessonId: null }),
+      storage.write({ resumeCode: 'blue-fox-42', finishedIds: [], lastLessonId: null, codeOnServer: false }),
     ).not.toThrow();
 
     localStorage.setItem(PROGRESS_KEY, '{not json');
@@ -118,7 +127,15 @@ describe('CourseStore progress', () => {
     expect(isResumeCode(store.resumeCode())).toBe(true);
     expect(store.isNewVisitor()).toBe(true);
     expect(store.continueLesson()?.id).toBe('hello');
-    expect(box.saved).toEqual({ v: 1, resumeCode: store.resumeCode(), finishedIds: [], lastLessonId: null });
+    expect(box.saved).toEqual({
+      v: 1,
+      resumeCode: store.resumeCode(),
+      finishedIds: [],
+      lastLessonId: null,
+      codeOnServer: false,
+    });
+    // No progress server in this build: the code made here is the one to show.
+    expect(store.shownResumeCode()).toBe(store.resumeCode());
   });
 
   it('restores saved progress and keeps the code', () => {
@@ -133,7 +150,7 @@ describe('CourseStore progress', () => {
     store.markOpened('hello');
     store.markFinished('hello');
     store.markOpened('output');
-    expect(box.saved).toEqual(saved(['hello'], 'output'));
+    expect(box.saved).toEqual({ ...saved(['hello'], 'output'), codeOnServer: false });
   });
 
   it('only remembers ready lessons as opened', () => {

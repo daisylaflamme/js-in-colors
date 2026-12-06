@@ -8,6 +8,12 @@ export interface SavedProgress {
   readonly resumeCode: string;
   readonly finishedIds: readonly string[];
   readonly lastLessonId: string | null;
+  /**
+   * The progress server issued `resumeCode` (or it was restored from there), so it is the
+   * child's real code (ADR 0018). False for a code made on this device, which is only a label
+   * until the first save: builds without sync never set it.
+   */
+  readonly codeOnServer: boolean;
 }
 
 /** Bump when the saved shape changes; older data is then ignored (a fresh start). */
@@ -65,5 +71,7 @@ export function parseProgress(data: unknown, knownIds: readonly string[]): Saved
     resumeCode: data['resumeCode'],
     finishedIds,
     lastLessonId: typeof last === 'string' && known.has(last) ? last : null,
+    // Older saves have no such field: their code was made on the device.
+    codeOnServer: data['codeOnServer'] === true,
   };
 }

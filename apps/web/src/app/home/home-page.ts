@@ -13,6 +13,7 @@ import {
   type TextSize,
   THEME_WORDS,
 } from '@jic/data-access';
+import { ResumeCodeRestore } from '@jic/data-access/sync';
 import type { Concept, CourseLesson } from '@jic/shared';
 import {
   AppLogoComponent,
@@ -21,7 +22,9 @@ import {
   ConceptChipListComponent,
   type CopyState,
   IconComponent,
+  ResumeCodeDialogComponent,
   ResumeCodePillComponent,
+  type ResumeCodeStatus,
   SettingToggleComponent,
 } from '@jic/ui';
 import { DotCharacterComponent } from '@jic/visuals';
@@ -60,6 +63,7 @@ interface ContinueAction {
     ConceptChipListComponent,
     DotCharacterComponent,
     IconComponent,
+    ResumeCodeDialogComponent,
     ResumeCodePillComponent,
     SettingToggleComponent,
   ],
@@ -78,6 +82,23 @@ export class HomePage {
   private readonly theme = this.store.selectSignal(selectTheme);
   protected readonly themeWord = computed(() => THEME_WORDS[this.theme()]);
   protected readonly copyState = signal<CopyState>('idle');
+  /**
+   * Where the server issues codes (ADR 0018) and this device has none from it yet: the pill says
+   * when one comes. Empty while prerendering (no code at all), so the HTML stays the same.
+   */
+  protected readonly codePending = computed(() => {
+    if (!this.course.resumeCode() || this.course.shownResumeCode()) return '';
+    // Lessons done but no code yet: the server could not be reached or asked to wait.
+    return this.course.isNewVisitor() ? 'Comes after your first lesson' : 'Not saved online yet';
+  });
+  /** "Use my code" (ADR 0018): the dialog, and how the last try went. */
+  protected readonly restoreOpen = signal(false);
+  protected readonly restoreStatus = signal<ResumeCodeStatus>('idle');
+  /** Said once after progress comes back (the dialog has closed; the path and greeting update in place). */
+  protected readonly restoreMessage = signal('');
+  private readonly restorer = inject(ResumeCodeRestore);
+  /** Counts tries, so a slow answer to an earlier one (the dialog was closed meanwhile) is ignored. */
+  private restoreTry = 0;
   /** Announced after the Text size or Theme button changes (its new name is not always read out). */
   protected readonly settingsStatus = signal('');
 
@@ -134,11 +155,38 @@ export class HomePage {
     this.settingsStatus.set(`Theme: ${THEME_WORDS[theme]}`);
   }
 
+  protected openRestore(): void {
+    this.restoreTry++;
+    this.restoreStatus.set('idle');
+    this.restoreMessage.set('');
+    this.restoreOpen.set(true);
+  }
+
+  protected closeRestore(): void {
+    this.restoreTry++;
+    this.restoreOpen.set(false);
+  }
+
+  protected async restore(text: string): Promise<void> {
+    const thisTry = ++this.restoreTry;
+    this.restoreStatus.set('busy');
+    const result = await this.restorer.restore(text);
+    if (thisTry !== this.restoreTry) return;
+    if (result === 'restored') {
+      this.restoreStatus.set('idle');
+      this.restoreOpen.set(false);
+      this.copyState.set('idle');
+      this.restoreMessage.set('Welcome back! Your progress is here.');
+    } else {
+      this.restoreStatus.set(result);
+    }
+  }
+
   protected async copyResumeCode(): Promise<void> {
     try {
       const clipboard = this.window?.navigator.clipboard;
       if (!clipboard) throw new Error('No clipboard');
-      await clipboard.writeText(this.course.resumeCode());
+      await clipboard.writeText(this.course.shownResumeCode());
       this.copyState.set('copied');
     } catch {
       this.copyState.set('failed');
