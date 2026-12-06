@@ -5,7 +5,7 @@
 # apps/web/src/environments/api-origin.pages.ts too.
 app = 'js-in-colors-api'
 # The region nearest most visitors (`fly platform regions`).
-primary_region = 'ams'
+primary_region = 'ewr'
 
 [build]
   dockerfile = 'Dockerfile'

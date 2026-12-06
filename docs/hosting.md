@@ -23,7 +23,7 @@ Run these in the repo folder. Answers and keys stay in your terminal: never past
 
 1. **Log in:** `fly auth login`
 2. **Create the app without deploying:** `fly launch --no-deploy --copy-config`. Keep the name and region from `fly.toml` if you can. If the name `js-in-colors-api` is taken, choose another and change it in both `fly.toml` and `api-origin.pages.ts`. Say no to any database or Redis it offers.
-3. **Create the volume** in the same region as `primary_region`: `fly volumes create data --size 1 --region ams`
+3. **Create the volume** in the same region as `primary_region`: `fly volumes create data --size 1 --region ewr`
 4. **Add the key (optional):** `fly secrets set GROQ_API_KEY=…`. It is stored encrypted by Fly and never appears in the repo. `fly.toml` already sets `CHAT_PROVIDER=groq`, and without the key the server uses the demo answers.
 5. **Deploy one machine:** `fly deploy --ha=false`. One machine only, always on: SQLite and the rate limits must not be split or reset.
 6. **Check it:**
