@@ -25,7 +25,7 @@ Home (mockup 08) shows what a child has finished, a **Continue** button, a resum
 
 **Settings** (classic NgRx Store + Effects, as ADR 0002 says for cross-cutting state):
 
-- `settingsFeature` (`createFeature`) holds `{ calmMotion, textSize: normal | large | larger }`.
+- `settingsFeature` (`createFeature`) holds `{ calmMotion, textSize: normal | large | larger, theme, readAloud }`. Theme came with ADR 0005's picker; `readAloud` ("Read to me": each lesson scene is read aloud when it appears) came with the Explorer Pass flyout, where all settings now live (docs/mockups/pass-and-settings.md).
 - Functional effects:
   - Load `jic.settings` on `ROOT_EFFECTS_INIT`.
   - Save each change.
