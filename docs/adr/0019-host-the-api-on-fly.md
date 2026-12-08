@@ -1,6 +1,6 @@
 # 0019. Host the API on Fly.io, one machine with a volume
 
-- Status: Accepted
+- Status: Accepted (amended by [0020](0020-pass-sync-settings-hashed-codes.md): API deploys run from GitHub Actions after CI; `PASS_CODE_SECRET` is required)
 - Date: 2026-12-05
 - Amends: [0012](0012-ask-dot-live-mode.md) ("hosting live mode publicly is a separate decision"), [0016](0016-host-on-github-pages.md) ("Ask Dot is in demo mode on the public site"), [0018](0018-resume-code-sync.md) ("hosting the API publicly is a separate decision")
 
