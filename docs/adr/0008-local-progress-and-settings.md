@@ -1,6 +1,6 @@
 # 0008. Local progress, the resume code, and global settings
 
-- Status: Accepted (amended by [0018](0018-resume-code-sync.md): where the progress server runs, a resume code brings progress back)
+- Status: Accepted (amended by [0018](0018-resume-code-sync.md): where the progress server runs, a resume code brings progress back; and by [0020](0020-pass-sync-settings-hashed-codes.md): settings travel with the pass)
 - Date: 2026-11-03
 - Amends: [0001](0001-anonymous-first-local-first-progress.md) (storage), [0002](0002-state-management.md) (where the resume code lives)
 

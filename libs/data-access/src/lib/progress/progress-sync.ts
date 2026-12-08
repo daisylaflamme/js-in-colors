@@ -1,4 +1,4 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, type Signal, signal } from '@angular/core';
 import type { SyncedProgress } from '@jic/shared';
 
 /** What looking up a resume code on the server gave. */
@@ -7,8 +7,8 @@ export type SyncLoadResult =
   | { readonly kind: 'not-found' | 'resting' | 'offline' };
 
 /**
- * Resume-code sync (ADR 0018): the progress server, behind an interface so tests (and a future
- * host) can swap it. Lesson ids travel; nothing about the child does.
+ * Resume-code sync (ADR 0018, 0020): the progress server, behind an interface so tests (and a
+ * future host) can swap it. Lesson ids and comfort settings travel; nothing about the child does.
  */
 export interface ProgressSync {
   load(code: string): Promise<SyncLoadResult>;
@@ -47,4 +47,20 @@ export class SyncUnknownCodeError extends Error {
 export const PROGRESS_SYNC = new InjectionToken<ProgressSync | null>('ProgressSync', {
   providedIn: 'root',
   factory: () => null,
+});
+
+/**
+ * Where autosave is: `off` (no sync, not started, or nothing worth saving yet), `saving`,
+ * `saved`, or `offline` (the last save failed; it tries again on the next change, or when the
+ * device is back online).
+ */
+export type SyncState = 'off' | 'saving' | 'saved' | 'offline';
+
+/**
+ * Autosave's state, for the UI ("Saved to your pass"). Always `off` unless provideProgressSync()
+ * provides it, so the main bundle never needs the sync code to read it.
+ */
+export const SYNC_STATE = new InjectionToken<Signal<SyncState>>('SyncState', {
+  providedIn: 'root',
+  factory: () => signal<SyncState>('off').asReadonly(),
 });

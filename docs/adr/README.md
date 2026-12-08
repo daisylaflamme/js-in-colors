@@ -22,6 +22,7 @@ Short records of decisions that shape the project. One decision per file, number
 | [0016](0016-host-on-github-pages.md)                 | Host the public site on GitHub Pages                                 | Accepted |
 | [0018](0018-resume-code-sync.md)                     | Resume-code sync: progress on a small server, in SQLite              | Accepted |
 | [0019](0019-host-the-api-on-fly.md)                  | Host the API on Fly.io, one machine with a volume                    | Accepted |
+| [0020](0020-pass-sync-settings-hashed-codes.md)      | Pass sync: settings, an avatar id, and hashed codes                  | Accepted |
 
 ## Template
 

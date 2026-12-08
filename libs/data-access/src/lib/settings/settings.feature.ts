@@ -1,11 +1,8 @@
-import { createActionGroup, createFeature, createReducer, emptyProps, on, props } from '@ngrx/store';
+import { type TextSize, type Theme, TEXT_SIZES, THEMES } from '@jic/shared';
+import { createActionGroup, createFeature, createReducer, on, props } from '@ngrx/store';
 
-export const TEXT_SIZES = ['normal', 'large', 'larger'] as const;
-export type TextSize = (typeof TEXT_SIZES)[number];
-
-/** `auto` follows the device (prefers-color-scheme, prefers-contrast); the others win over it (ADR 0005). */
-export const THEMES = ['auto', 'light', 'dark', 'high-contrast'] as const;
-export type Theme = (typeof THEMES)[number];
+// The lists live in @jic/shared: a pass carries the same settings to the server (ADR 0020).
+export { TEXT_SIZES, THEMES, type TextSize, type Theme };
 
 /** What the Theme button says (Home and the lesson menu). The word, not a color, carries the meaning. */
 export const THEME_WORDS: Record<Theme, string> = {
@@ -23,6 +20,11 @@ export interface SettingsState {
   readonly theme: Theme;
   /** "Read to me": each lesson scene is read aloud when it appears (where the browser can speak). */
   readonly readAloud: boolean;
+  /**
+   * When the child last changed a setting (ms since the epoch; 0 = never). With sync, the
+   * settings changed last win across devices (ADR 0020).
+   */
+  readonly updatedAt: number;
 }
 
 export const initialSettings: SettingsState = {
@@ -30,17 +32,23 @@ export const initialSettings: SettingsState = {
   textSize: 'normal',
   theme: 'auto',
   readAloud: false,
+  updatedAt: 0,
 };
+
+/** A change the child made now (`at` can be given, for tests). */
+const changedAt = (at: number = Date.now()) => ({ at });
 
 export const SettingsActions = createActionGroup({
   source: 'Settings',
   events: {
     /** Saved settings were read on start (or defaults, if there were none). */
     Loaded: props<{ settings: SettingsState }>(),
-    'Calm Motion Toggled': emptyProps(),
-    'Text Size Changed': props<{ textSize: TextSize }>(),
-    'Theme Changed': props<{ theme: Theme }>(),
-    'Read Aloud Toggled': emptyProps(),
+    /** A pass brought its settings to this device (restore): they win, and are saved here. */
+    'Pass Settings Applied': props<{ settings: SettingsState }>(),
+    'Calm Motion Toggled': changedAt,
+    'Text Size Changed': (textSize: TextSize, at: number = Date.now()) => ({ textSize, at }),
+    'Theme Changed': (theme: Theme, at: number = Date.now()) => ({ theme, at }),
+    'Read Aloud Toggled': changedAt,
   },
 });
 
@@ -58,11 +66,19 @@ export const settingsFeature = createFeature({
   name: 'settings',
   reducer: createReducer(
     initialSettings,
-    on(SettingsActions.loaded, (_state, { settings }) => settings),
-    on(SettingsActions.calmMotionToggled, (state) => ({ ...state, calmMotion: !state.calmMotion })),
-    on(SettingsActions.textSizeChanged, (state, { textSize }) => ({ ...state, textSize })),
-    on(SettingsActions.themeChanged, (state, { theme }) => ({ ...state, theme })),
-    on(SettingsActions.readAloudToggled, (state) => ({ ...state, readAloud: !state.readAloud })),
+    on(SettingsActions.loaded, SettingsActions.passSettingsApplied, (_state, { settings }) => settings),
+    on(SettingsActions.calmMotionToggled, (state, { at }) => ({
+      ...state,
+      calmMotion: !state.calmMotion,
+      updatedAt: at,
+    })),
+    on(SettingsActions.textSizeChanged, (state, { textSize, at }) => ({ ...state, textSize, updatedAt: at })),
+    on(SettingsActions.themeChanged, (state, { theme, at }) => ({ ...state, theme, updatedAt: at })),
+    on(SettingsActions.readAloudToggled, (state, { at }) => ({
+      ...state,
+      readAloud: !state.readAloud,
+      updatedAt: at,
+    })),
   ),
 });
 

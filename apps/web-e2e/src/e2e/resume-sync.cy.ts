@@ -146,6 +146,53 @@ for (const vp of [
   });
 }
 
+describeLive('settings travel with the pass (ADR 0020)', () => {
+  const passSettings = {
+    calmMotion: true,
+    textSize: 'larger',
+    theme: 'dark',
+    readAloud: false,
+    updatedAt: 1_000,
+  };
+
+  it('a restored pass brings its settings, and a changed setting is saved to the pass', () => {
+    cy.intercept('GET', '/api/progress/blue-fox-42', {
+      statusCode: 200,
+      body: { finishedIds: ['output'], lastLessonId: 'output', settings: passSettings },
+    }).as('load');
+    visitWithProgress(['hello']);
+    openRestoreWithKeyboard();
+    cy.focused().type('blue-fox-42{enter}');
+    cy.wait('@load');
+    // The pass's settings win over this device's, at once and after a reload.
+    cy.get('html').should('have.attr', 'data-theme', 'dark').and('have.attr', 'data-text-size', 'larger');
+    cy.get('html').should('have.attr', 'data-motion', 'calm');
+    cy.focused().click();
+    // Every save from here on, in order (autosave may send more than once).
+    const sent: { settings?: Record<string, unknown> }[] = [];
+    cy.intercept('POST', '/api/progress/blue-fox-42', (req) => {
+      sent.push(req.body as (typeof sent)[number]);
+      req.reply({ statusCode: 204 });
+    });
+    cy.reload();
+    cy.get('html').should('have.attr', 'data-theme', 'dark');
+    // Autosave at start sends the pass's settings back as they are.
+    cy.wrap(sent).should((bodies) => expect(bodies.map((b) => b.settings)).to.deep.include(passSettings));
+
+    cy.get('button[jic-pass-chip]').click();
+    cy.contains('jic-pass-flyout .tab', 'Settings').click();
+    cy.get('jic-settings-panel .saved').should(($p) => expect($p.text().trim()).to.eq('Saved to your pass'));
+    cy.contains('jic-settings-panel button.look', 'Light').click();
+    cy.wrap(sent).should((bodies) => {
+      const settings = bodies.at(-1)?.settings ?? {};
+      expect(settings).to.include({ theme: 'light', textSize: 'larger', calmMotion: true, readAloud: false });
+      expect(settings['updatedAt']).to.be.greaterThan(1_000);
+    });
+    cy.get('jic-settings-panel .saved').should(($p) => expect($p.text().trim()).to.eq('Saved to your pass'));
+    cy.checkPageA11y();
+  });
+});
+
 describeLive('resume-code sync in the dark and high-contrast themes', () => {
   for (const theme of ['dark', 'high-contrast']) {
     it(`the dialog and its message pass axe (${theme})`, () => {

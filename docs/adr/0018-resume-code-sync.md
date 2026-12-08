@@ -1,6 +1,6 @@
 # 0018. Resume-code sync: progress on a small server, in SQLite
 
-- Status: Accepted
+- Status: Accepted (amended by [0020](0020-pass-sync-settings-hashed-codes.md): passes also carry settings and an avatar id, codes are stored as a keyed hash, every miss gets the same 404 and counts toward a lockout, clean-up runs daily)
 - Date: 2026-12-04
 - Amends: [0001](0001-anonymous-first-local-first-progress.md) (the sync milestone), [0003](0003-minimal-backend.md) ("no database"), [0008](0008-local-progress-and-settings.md) ("it restores nothing yet")
 

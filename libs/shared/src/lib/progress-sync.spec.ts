@@ -67,3 +67,54 @@ describe('mergeSyncedProgress', () => {
     ).toBe('loops');
   });
 });
+
+describe('settings and avatar on a pass (ADR 0020)', () => {
+  const settings = { calmMotion: true, textSize: 'large', theme: 'dark', readAloud: false, updatedAt: 1000 };
+
+  it('accepts whole settings and a preset avatar, and drops anything else sent along', () => {
+    expect(
+      parseSyncedProgress({
+        finishedIds: ['hello'],
+        lastLessonId: null,
+        settings: { ...settings, name: 'Sam' },
+        avatarId: 'fox',
+        nickname: 'Sam',
+      }),
+    ).toEqual({ finishedIds: ['hello'], lastLessonId: null, settings, avatarId: 'fox' });
+  });
+
+  it('rejects broken settings or an avatar that is not a preset', () => {
+    for (const bad of [
+      { settings: { ...settings, theme: 'neon' } },
+      { settings: { ...settings, textSize: 'huge' } },
+      { settings: { ...settings, calmMotion: 'yes' } },
+      { settings: { ...settings, updatedAt: -1 } },
+      { settings: { ...settings, updatedAt: 1.5 } },
+      { settings: { calmMotion: true } },
+      { settings: null },
+      { avatarId: 'photo.png' },
+      { avatarId: null },
+    ]) {
+      expect(parseSyncedProgress({ finishedIds: [], lastLessonId: null, ...bad })).toBeNull();
+    }
+  });
+
+  it('keeps the settings changed last, whichever side they are on', () => {
+    const older = { ...settings, theme: 'light', updatedAt: 500 } as const;
+    const newer = { ...settings, updatedAt: 2000 } as const;
+    const base = { finishedIds: [], lastLessonId: null };
+    expect(mergeSyncedProgress({ ...base, settings: newer }, { ...base, settings: older }).settings).toEqual(
+      newer,
+    );
+    expect(mergeSyncedProgress({ ...base, settings: older }, { ...base, settings: newer }).settings).toEqual(
+      newer,
+    );
+    expect(mergeSyncedProgress({ ...base, settings: older }, base).settings).toEqual(older);
+    expect(mergeSyncedProgress(base, base)).toEqual(base);
+  });
+
+  it('keeps an avatar unless the newer copy has another', () => {
+    const base = { finishedIds: [], lastLessonId: null };
+    expect(mergeSyncedProgress({ ...base, avatarId: 'fox' }, base).avatarId).toBe('fox');
+  });
+});

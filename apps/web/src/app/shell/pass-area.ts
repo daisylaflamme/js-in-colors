@@ -17,6 +17,7 @@ import {
   selectTextSize,
   selectTheme,
   SettingsActions,
+  SYNC_STATE,
 } from '@jic/data-access';
 import { ResumeCodeRestore } from '@jic/data-access/sync';
 import { DEFAULT_AVATAR } from '@jic/shared';
@@ -92,7 +93,7 @@ import { SpeechService } from './speech.service';
             [theme]="theme()"
             [readAloud]="readAloud()"
             [readAloudAvailable]="speech.available"
-            savedText="Saved on this device"
+            [savedText]="savedText()"
             (calmMotionToggled)="toggleCalmMotion()"
             (textSizeChanged)="setTextSize($event)"
             (themeChanged)="setTheme($event)"
@@ -129,7 +130,7 @@ export class PassArea {
   private readonly restorer = inject(ResumeCodeRestore);
   private readonly injector = inject(Injector);
 
-  /** One preset picture for now (avatarId is part of the pass, ADR 0018 follow-up). */
+  /** One preset picture for now; the server keeps an avatar id with the pass for later (ADR 0020). */
   protected readonly avatarId = DEFAULT_AVATAR;
   protected readonly flyoutId = 'pass-flyout';
 
@@ -144,6 +145,21 @@ export class PassArea {
   protected readonly textSize = this.store.selectSignal(selectTextSize);
   protected readonly theme = this.store.selectSignal(selectTheme);
   protected readonly readAloud = this.store.selectSignal(selectReadAloud);
+
+  private readonly syncState = inject(SYNC_STATE);
+
+  /** Where the settings are kept, following autosave (ADR 0020). */
+  protected readonly savedText = computed(() => {
+    if (!this.course.syncAvailable() || !this.course.shownResumeCode()) return 'Saved on this device';
+    switch (this.syncState()) {
+      case 'saving':
+        return 'Saving to your pass…';
+      case 'offline':
+        return 'Saved on this device. Your pass gets it when you are back online.';
+      default:
+        return 'Saved to your pass';
+    }
+  });
 
   /** Where the server issues codes and this device has none from it yet: when one comes. */
   protected readonly codePending = computed(() => {
@@ -215,11 +231,11 @@ export class PassArea {
   }
 
   protected setTextSize(textSize: PanelTextSize): void {
-    this.store.dispatch(SettingsActions.textSizeChanged({ textSize }));
+    this.store.dispatch(SettingsActions.textSizeChanged(textSize));
   }
 
   protected setTheme(theme: PanelTheme): void {
-    this.store.dispatch(SettingsActions.themeChanged({ theme }));
+    this.store.dispatch(SettingsActions.themeChanged(theme));
   }
 
   protected toggleReadAloud(): void {
