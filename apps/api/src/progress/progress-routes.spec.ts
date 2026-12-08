@@ -1,13 +1,20 @@
 import { createApp, loggedPath } from '../app';
 import { DemoProvider } from '../providers/demo';
-import { RateLimiter } from '../rate-limit';
+import { MissLockout, RateLimiter } from '../rate-limit';
 import { SqliteProgressRepository } from './sqlite-repository';
+
+const SECRET = 'test-secret-that-is-only-for-tests';
 
 const ORIGIN = 'http://localhost:4200';
 
-function setup(lookupsPerMinute = 5, claimsPerMinute = 3, makeCode?: () => string) {
+function setup(
+  lookupsPerMinute = 5,
+  claimsPerMinute = 3,
+  makeCode?: () => string,
+  misses = new MissLockout({ misses: 10, windowMs: 3_600_000, lockMs: 3_600_000 }),
+) {
   const lines: string[] = [];
-  const repository = new SqliteProgressRepository(':memory:');
+  const repository = new SqliteProgressRepository(':memory:', { secret: SECRET });
   const app = createApp({
     config: { allowedOrigin: ORIGIN },
     provider: new DemoProvider(0),
@@ -19,6 +26,7 @@ function setup(lookupsPerMinute = 5, claimsPerMinute = 3, makeCode?: () => strin
       lookups: new RateLimiter({ perMinute: lookupsPerMinute, perDay: 30, dailyCap: 500 }),
       saves: new RateLimiter({ perMinute: 30, perDay: 1000, dailyCap: 5000 }),
       claims: new RateLimiter({ perMinute: claimsPerMinute, perDay: 20, dailyCap: 500 }),
+      misses,
       makeCode,
     },
   });
@@ -107,9 +115,13 @@ describe('the progress API (resume-code sync)', () => {
 
   it('refuses codes and bodies that are not shaped right', async () => {
     const { load, save, claim } = setup();
+    // A code that is not shaped like one gets exactly the answer an unknown code gets.
     for (const code of ['Blue-Fox-42', 'blue-fox', 'robert%27);DROP%20TABLE%20progress;--']) {
-      expect((await load(code)).status).toBe(400);
+      const response = await load(code);
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: 'not-found' });
     }
+    expect((await save('BLUE', { finishedIds: ['hello'], lastLessonId: null })).status).toBe(404);
     expect((await save('BLUE', { finishedIds: [], lastLessonId: null })).status).toBe(400);
     for (const body of [
       '{oops',
@@ -149,6 +161,65 @@ describe('the progress API (resume-code sync)', () => {
     for (const line of lines) expect(line).not.toMatch(/fox|owl/);
     expect(loggedPath('/api/progress/blue-fox-42')).toBe('/api/progress/:code');
     expect(loggedPath('/api/chat')).toBe('/api/chat');
+  });
+
+  it('keeps the settings changed last and the avatar with the pass (ADR 0020)', async () => {
+    const { claim, load, save } = setup();
+    const first = { calmMotion: true, textSize: 'large', theme: 'dark', readAloud: false, updatedAt: 2_000 };
+    const { code } = (await (
+      await claim({ finishedIds: ['hello'], lastLessonId: null, settings: first, avatarId: 'fox' })
+    ).json()) as { code: string };
+    // Older settings from another device do not win; newer ones do.
+    const stale = { ...first, theme: 'light', updatedAt: 1_000 };
+    expect((await save(code, { finishedIds: ['loops'], lastLessonId: null, settings: stale })).status).toBe(
+      204,
+    );
+    expect(await (await load(code)).json()).toEqual({
+      finishedIds: ['hello', 'loops'],
+      lastLessonId: null,
+      settings: first,
+      avatarId: 'fox',
+    });
+    const fresh = { ...first, textSize: 'larger', readAloud: true, updatedAt: 3_000 };
+    await save(code, { finishedIds: [], lastLessonId: 'loops', settings: fresh });
+    expect(((await (await load(code)).json()) as { settings: unknown }).settings).toEqual(fresh);
+  });
+
+  it('refuses settings that are not whole, and an avatar that is not a preset', async () => {
+    const { claim } = setup();
+    for (const extra of [{ settings: { theme: 'dark' } }, { avatarId: 'my-photo' }]) {
+      expect((await claim({ finishedIds: ['hello'], lastLessonId: null, ...extra })).status).toBe(400);
+    }
+  });
+
+  it('makes a client that tries many unknown codes wait before trying any code', async () => {
+    let now = 0;
+    const misses = new MissLockout({ misses: 3, windowMs: 60_000, lockMs: 600_000 }, () => now);
+    const { claim, load, save } = setup(100, 3, () => 'blue-fox-42', misses);
+    expect((await claim({ finishedIds: ['hello'], lastLessonId: null })).status).toBe(201);
+    expect((await load('red-owl-17')).status).toBe(404);
+    expect((await save('red-owl-18', { finishedIds: ['hello'], lastLessonId: null })).status).toBe(404);
+    expect((await load('not a code')).status).toBe(404);
+    // Three misses: even the real code waits now, so the answer gives nothing away.
+    const locked = await load('blue-fox-42');
+    expect(locked.status).toBe(429);
+    expect(Number(locked.headers.get('retry-after'))).toBe(600);
+    expect((await save('blue-fox-42', { finishedIds: ['loops'], lastLessonId: null })).status).toBe(429);
+    now = 600_001;
+    expect((await load('blue-fox-42')).status).toBe(200);
+  });
+
+  it('gives the same 404 for every code that leads nowhere', async () => {
+    const { load, save } = setup(100);
+    const responses = [
+      await load('red-owl-17'),
+      await load('RED'),
+      await save('red-owl-17', { finishedIds: ['hello'], lastLessonId: null }),
+    ];
+    const answers = await Promise.all(
+      responses.map(async (r) => [r.status, r.headers.get('content-type'), await r.text()]),
+    );
+    for (const answer of answers) expect(answer).toEqual(answers[0]);
   });
 
   it('lets only the web app origin call it (CORS)', async () => {

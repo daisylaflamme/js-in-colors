@@ -3,7 +3,8 @@ import type { SyncedProgress } from '@jic/shared';
 /**
  * Where synced progress lives, keyed by resume code (ADR 0018). Today SQLite; a hosted store
  * (for example Supabase Postgres) is one more adapter that must pass the same tests.
- * Implementations never log codes or progress.
+ * Implementations keep only a keyed hash of each code, never the code (ADR 0020), and never log
+ * codes or progress.
  */
 export interface ProgressRepository {
   /** The progress saved under `code`, or null when there is none. */
