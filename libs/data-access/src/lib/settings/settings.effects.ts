@@ -16,7 +16,7 @@ export const loadSettings = createEffect(
   { functional: true },
 );
 
-/** After the child changes a setting: save it on this device. */
+/** After the child changes a setting, or a pass brings its settings: save them on this device. */
 export const persistSettings = createEffect(
   (actions$ = inject(Actions), store = inject(Store), storage = inject(SETTINGS_STORAGE)) =>
     actions$.pipe(
@@ -25,6 +25,7 @@ export const persistSettings = createEffect(
         SettingsActions.textSizeChanged,
         SettingsActions.themeChanged,
         SettingsActions.readAloudToggled,
+        SettingsActions.passSettingsApplied,
       ),
       withLatestFrom(store.select(selectSettingsState)),
       tap(([, settings]) => storage.write(settings)),

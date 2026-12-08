@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { Course, SyncedProgress } from '@jic/shared';
+import { provideStore, Store } from '@ngrx/store';
 import { CourseStore } from '../course.store';
 import { LESSON_SOURCE } from '../lesson-source';
 import {
@@ -9,6 +10,14 @@ import {
   SyncRestingError,
   SyncUnknownCodeError,
 } from '../progress/progress-sync';
+import { provideSettings } from '../settings/settings.effects';
+import { SETTINGS_STORAGE } from '../settings/settings-storage';
+import {
+  initialSettings,
+  selectSettingsState,
+  SettingsActions,
+  type SettingsState,
+} from '../settings/settings.feature';
 import { memoryProgressStorage } from '../testing/memory-progress-storage';
 import { httpProgressSync } from './http-progress-sync';
 import { ProgressAutosave, SYNC_DEBOUNCE_MS, SYNC_RETRY_MS } from './progress-autosave';
@@ -62,13 +71,21 @@ function fakeSync(answer: SyncLoadResult = { kind: 'not-found' }) {
   return { sync, saves, claims, fail };
 }
 
-function setup(initial: unknown, sync: ProgressSync | null) {
+/** `settings`: also provide the settings store, starting from these saved settings. */
+function setup(initial: unknown, sync: ProgressSync | null, settings?: SettingsState) {
   const memory = memoryProgressStorage(initial);
   TestBed.configureTestingModule({
     providers: [
       { provide: LESSON_SOURCE, useValue: { course, loaders: {} } },
       memory.provider,
       { provide: PROGRESS_SYNC, useValue: sync },
+      ...(settings
+        ? [
+            provideStore(),
+            provideSettings(),
+            { provide: SETTINGS_STORAGE, useValue: { read: () => settings, write: () => undefined } },
+          ]
+        : []),
     ],
   });
   const store = TestBed.inject(CourseStore);
@@ -272,6 +289,77 @@ describe('resume-code sync: autosave and restore', () => {
   });
 });
 
+describe('settings on a pass (ADR 0020)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const chosen: SettingsState = { ...initialSettings, theme: 'dark', textSize: 'larger', updatedAt: 1_000 };
+
+  it('sends settings only once the child has changed one, and each later change', async () => {
+    const { sync, saves } = fakeSync();
+    setup(here(['hello']), sync, initialSettings);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(saves.at(-1)?.progress).toEqual({ finishedIds: ['hello'], lastLessonId: null });
+
+    TestBed.inject(Store).dispatch(SettingsActions.themeChanged('dark', 2_000));
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(saves.at(-1)?.progress).toEqual({
+      finishedIds: ['hello'],
+      lastLessonId: null,
+      settings: { ...initialSettings, theme: 'dark', updatedAt: 2_000 },
+    });
+    expect(saves).toHaveLength(2);
+  });
+
+  it('keeps a child who only changed settings off the server', async () => {
+    const { sync } = fakeSync();
+    setup(here([], null, false), sync, initialSettings);
+    TestBed.inject(Store).dispatch(SettingsActions.calmMotionToggled(5));
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 3);
+    expect(sync.claim).not.toHaveBeenCalled();
+  });
+
+  it('lets the settings on the pass win when it comes back', async () => {
+    const { sync, saves } = fakeSync({
+      kind: 'found',
+      progress: { finishedIds: ['jars'], lastLessonId: null, settings: chosen },
+    });
+    const mine = { ...initialSettings, theme: 'light' as const, updatedAt: 9_999 };
+    const { restore } = setup(here(['hello']), sync, mine);
+    expect(await restore.restore('blue-fox-42')).toBe('restored');
+    expect(TestBed.inject(Store).selectSignal(selectSettingsState)()).toEqual(chosen);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    expect(saves.at(-1)).toEqual({
+      code: 'blue-fox-42',
+      progress: { finishedIds: ['hello', 'jars'], lastLessonId: null, settings: chosen },
+    });
+  });
+
+  it('keeps this device’s settings when the pass has none', async () => {
+    const { sync } = fakeSync({ kind: 'found', progress: { finishedIds: ['jars'], lastLessonId: null } });
+    const { restore } = setup(here(['hello']), sync, chosen);
+    await restore.restore('blue-fox-42');
+    expect(TestBed.inject(Store).selectSignal(selectSettingsState)()).toEqual(chosen);
+  });
+
+  it('tries a failed save again when the device is back online', async () => {
+    const { sync, saves, fail } = fakeSync();
+    fail.times = 4;
+    const { autosave } = setup(here(['hello']), sync);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS + SYNC_RETRY_MS * 7);
+    expect(autosave.state()).toBe('offline');
+    expect(saves).toEqual([]);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(autosave.state()).toBe('saved');
+    expect(saves).toHaveLength(1);
+    // Online again while everything is saved: nothing to send.
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saves).toHaveLength(1);
+  });
+});
+
 describe('httpProgressSync', () => {
   const respond = (status: number, body?: unknown) =>
     vi.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status }));
@@ -333,5 +421,34 @@ describe('httpProgressSync', () => {
     );
     await expect(httpProgressSync('/p', respond(503)).claim(progress)).rejects.toThrow();
     await expect(httpProgressSync('/p', respond(201, { code: '<b>' })).claim(progress)).rejects.toThrow();
+  });
+
+  it('sends settings and the avatar field by field, and loads them back', async () => {
+    const settings = {
+      calmMotion: true,
+      textSize: 'large',
+      theme: 'dark',
+      readAloud: true,
+      updatedAt: 3,
+    } as const;
+    const ok = respond(204);
+    await httpProgressSync('/p', ok).save('blue-fox-42', {
+      finishedIds: ['hello'],
+      lastLessonId: null,
+      settings: { ...settings, nickname: 'Sam' } as typeof settings,
+      avatarId: 'fox',
+    });
+    const [, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      finishedIds: ['hello'],
+      lastLessonId: null,
+      settings,
+      avatarId: 'fox',
+    });
+    const found = respond(200, { finishedIds: [], lastLessonId: 'hello', settings });
+    expect(await httpProgressSync('/p', found).load('blue-fox-42')).toEqual({
+      kind: 'found',
+      progress: { finishedIds: [], lastLessonId: 'hello', settings },
+    });
   });
 });

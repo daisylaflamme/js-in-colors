@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideStore } from '@ngrx/store';
@@ -9,6 +10,8 @@ import {
   provideSettings,
   SETTINGS_STORAGE,
   type SettingsState,
+  SYNC_STATE,
+  type SyncState,
 } from '@jic/data-access';
 import { HomePage } from './home-page';
 
@@ -21,13 +24,18 @@ const saved = (finishedIds: string[], lastLessonId: string | null, codeOnServer 
 });
 
 /** Uses the real course from content/ (hello, output, variables are ready). */
-async function setup(progress: unknown = null, sync: ProgressSync | null = null) {
+async function setup(
+  progress: unknown = null,
+  sync: ProgressSync | null = null,
+  syncState = signal<SyncState>('off'),
+) {
   const written: SettingsState[] = [];
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       memoryProgressStorage(progress).provider,
       { provide: PROGRESS_SYNC, useValue: sync },
+      { provide: SYNC_STATE, useValue: syncState.asReadonly() },
       provideStore(),
       provideSettings(),
       {
@@ -166,6 +174,7 @@ describe('HomePage', () => {
       textSize: 'large',
       theme: 'high-contrast',
       readAloud: false,
+      updatedAt: expect.any(Number),
     });
   });
 
@@ -197,6 +206,34 @@ describe('HomePage', () => {
       expect(text('jic-pass-card .code')).toBe('Comes after your first lesson');
       expect(text('jic-my-pass-panel h2')).toBe('Your Explorer Pass');
       expect(text('jic-my-pass-panel .primary')).toBeUndefined(); // no picture without a code
+    });
+
+    it('says where settings are saved, following autosave', async () => {
+      const state = signal<SyncState>('saved');
+      const { fixture, text, openFlyout } = await setup(
+        saved(['hello'], 'hello', true),
+        server({ kind: 'not-found' }),
+        state,
+      );
+      await openFlyout('Settings');
+      expect(text('jic-settings-panel .saved')).toBe('Saved to your pass');
+      state.set('saving');
+      await fixture.whenStable();
+      expect(text('jic-settings-panel .saved')).toBe('Saving to your pass…');
+      state.set('offline');
+      await fixture.whenStable();
+      expect(text('jic-settings-panel .saved')).toBe(
+        'Saved on this device. Your pass gets it when you are back online.',
+      );
+      TestBed.resetTestingModule();
+      // No code from the server yet, or no server: the settings are on this device only.
+      const first = await setup(
+        saved(['hello'], 'hello', false),
+        server({ kind: 'not-found' }),
+        signal('saved'),
+      );
+      await first.openFlyout('Settings');
+      expect(first.text('jic-settings-panel .saved')).toBe('Saved on this device');
     });
 
     it('says the progress is not online yet when lessons are done but no code came', async () => {

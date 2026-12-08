@@ -9,6 +9,7 @@ import { isResumeCode, parseSyncedProgress, type SyncedProgress } from '@jic/sha
 import {
   PROGRESS_SYNC,
   type ProgressSync,
+  SYNC_STATE,
   type SyncLoadResult,
   SyncRestingError,
   SyncUnknownCodeError,
@@ -34,8 +35,21 @@ export function httpProgressSync(url: string, doFetch: typeof fetch): ProgressSy
     doFetch(to, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      // Lesson ids only, whatever else the object carries.
-      body: JSON.stringify({ finishedIds: progress.finishedIds, lastLessonId: progress.lastLessonId }),
+      // Lesson ids, and settings and avatar when there are some, whatever else the object carries.
+      body: JSON.stringify({
+        finishedIds: progress.finishedIds,
+        lastLessonId: progress.lastLessonId,
+        ...(progress.settings && {
+          settings: {
+            calmMotion: progress.settings.calmMotion,
+            textSize: progress.settings.textSize,
+            theme: progress.settings.theme,
+            readAloud: progress.settings.readAloud,
+            updatedAt: progress.settings.updatedAt,
+          },
+        }),
+        ...(progress.avatarId && { avatarId: progress.avatarId }),
+      }),
     });
   return {
     async load(code): Promise<SyncLoadResult> {
@@ -74,6 +88,7 @@ export function httpProgressSync(url: string, doFetch: typeof fetch): ProgressSy
 export function provideProgressSync(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: PROGRESS_SYNC, useFactory: () => httpProgressSync(inject(SYNC_API_URL), inject(SYNC_FETCH)) },
+    { provide: SYNC_STATE, useFactory: () => inject(ProgressAutosave).state },
     provideEnvironmentInitializer(() => inject(ProgressAutosave).start()),
   ]);
 }
