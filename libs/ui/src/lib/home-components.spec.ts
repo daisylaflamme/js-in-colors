@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AppLogoComponent } from './app-logo/app-logo';
 import { type ColorPathNode, ColorPathComponent } from './color-path/color-path';
-import { type CopyState, ResumeCodePillComponent } from './resume-code/resume-code-pill';
 import { SettingToggleComponent } from './setting-toggle/setting-toggle';
 
 beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
@@ -69,7 +68,7 @@ describe('ColorPathComponent', () => {
     expect(el.querySelectorAll('ol > li a')).toHaveLength(4);
     expect(items[4].querySelector('a')).toBeNull();
     expect(items[4].textContent).toContain('Your certificate!');
-    expect(items[4].textContent).toContain('Finish all 4');
+    expect(items[4].querySelector('.u-visually-hidden')?.textContent).toBe(', Finish all 4');
     expect(el.querySelector('ol')?.getAttribute('aria-label')).toBe('Your color path');
   });
 
@@ -85,20 +84,50 @@ describe('ColorPathComponent', () => {
     const { el } = await render(LinkHost);
     const star = el.querySelector('ol > li.goal a');
     expect(star?.getAttribute('href')).toBe('/certificate');
-    expect(star?.textContent?.replace(/s+/g, ' ').trim()).toBe('Your certificate!, Ready!');
+    expect(star?.textContent?.replace(/\s+/g, ' ').replace(/ ,/g, ',').trim()).toBe(
+      'Your certificate!, Ready!',
+    );
   });
 
-  it('names each link with its state in words, not color', async () => {
+  /** The link's own words (the tooltip inside is aria-hidden: it is the description). */
+  const nameOf = (a: Element) => {
+    const copy = a.cloneNode(true) as Element;
+    copy.querySelectorAll('jic-tooltip').forEach((t) => t.remove());
+    return copy.textContent?.replace(/\s+/g, ' ').replace(/ ,/g, ',').trim();
+  };
+
+  it('names each link with its title and state in words, not color', async () => {
     const { el } = await render(Host);
-    const names = [...el.querySelectorAll('ol > li a')].map((a) =>
-      a.textContent?.replace(/\s+/g, ' ').trim(),
-    );
-    expect(names).toEqual([
-      'Hello, JavaScript!, Introduction, finished',
+    expect([...el.querySelectorAll('ol > li a')].map(nameOf)).toEqual([
+      'Hello, JavaScript!, finished',
       'Say it out loud, You are here',
-      'Variables, Variables',
-      'Again and again, Loops, coming soon',
+      'Variables',
+      'Again and again, coming soon',
     ]);
+  });
+
+  it('describes each shape with a tooltip (name and topic) on hover, focus and tap; Esc hides it', async () => {
+    const { fixture, el } = await render(Host);
+    const link = el.querySelectorAll<HTMLAnchorElement>('ol > li a')[0];
+    const tip = document.getElementById(link.getAttribute('aria-describedby') ?? '');
+    expect(tip?.getAttribute('role')).toBe('tooltip');
+    expect(tip?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Hello, JavaScript!, Introduction');
+    expect(tip?.classList).not.toContain('open');
+
+    for (const [show, hide] of [
+      ['mouseenter', 'mouseleave'],
+      ['focus', 'blur'],
+      ['pointerdown', 'keydown'],
+    ]) {
+      link.dispatchEvent(new Event(show));
+      await fixture.whenStable();
+      expect(tip?.classList, show).toContain('open');
+      link.dispatchEvent(
+        hide === 'keydown' ? new KeyboardEvent('keydown', { key: 'Escape' }) : new Event(hide),
+      );
+      await fixture.whenStable();
+      expect(tip?.classList, hide).not.toContain('open');
+    }
   });
 
   it('marks the current stop, shows Dot beside it and checks on finished stops', async () => {
@@ -110,53 +139,6 @@ describe('ColorPathComponent', () => {
     expect(el.querySelectorAll('.check')).toHaveLength(1);
     expect(el.querySelector('[data-state="finished"]')?.classList).toContain('walked');
     expect(el.querySelector('[data-state="current"]')?.classList).not.toContain('walked');
-  });
-});
-
-describe('ResumeCodePillComponent', () => {
-  it('shows the code with a Copy button named for screen readers', async () => {
-    const { el } = await render(ResumeCodePillComponent, { code: 'blue-fox-42' });
-    expect(el.querySelector('code')?.textContent).toBe('blue-fox-42');
-    expect(el.querySelector('button')?.getAttribute('aria-label')).toBe('Copy resume code');
-    expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
-  });
-
-  it('asks the owner to copy and announces the result', async () => {
-    const { fixture, el } = await render(ResumeCodePillComponent, { code: 'blue-fox-42' });
-    let asked = 0;
-    fixture.componentInstance.copyRequested.subscribe(() => asked++);
-    el.querySelector('button')?.click();
-    expect(asked).toBe(1);
-
-    for (const [state, text] of [
-      ['copied', 'Copied!'],
-      ['failed', 'Copy did not work. Tap the code to select it.'],
-    ] as [CopyState, string][]) {
-      fixture.componentRef.setInput('copyState', state);
-      await fixture.whenStable();
-      expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(text);
-    }
-  });
-
-  it('says when the code comes, with no Copy, until there is one', async () => {
-    const pendingText = 'Comes after your first lesson';
-    const { fixture, el } = await render(ResumeCodePillComponent, { code: '', pendingText });
-    const code = () => el.querySelector('code');
-    const copy = () => el.querySelector<HTMLButtonElement>('button');
-    expect(code()?.textContent).toBe(pendingText);
-    expect(code()?.classList).toContain('pending');
-    expect(copy()?.hidden).toBe(true);
-
-    fixture.componentRef.setInput('code', 'red-owl-17');
-    await fixture.whenStable();
-    expect(code()?.textContent).toBe('red-owl-17');
-    expect(copy()?.hidden).toBe(false);
-  });
-
-  it('shows an empty slot, as when prerendered, with no pending text', async () => {
-    const { el } = await render(ResumeCodePillComponent, { code: '' });
-    expect(el.querySelector('code')?.textContent).toBe('');
-    expect(el.querySelector<HTMLButtonElement>('button')?.hidden).toBe(false);
   });
 });
 

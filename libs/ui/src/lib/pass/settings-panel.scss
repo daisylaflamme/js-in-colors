@@ -1,0 +1,206 @@
+@use 'tools' as *;
+
+:host {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
+  line-height: var(--line-height-tight);
+}
+
+.row {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border-soft);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-raised);
+}
+
+.switch-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.words {
+  display: grid;
+}
+
+.name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-bold);
+}
+
+// A switch: the track and knob, plus the word On/Off (state is never color alone).
+.switch {
+  @include button-reset;
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--size-touch);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-button);
+  font-weight: var(--font-weight-heavy);
+}
+
+.track {
+  display: inline-flex;
+  align-items: center;
+  inline-size: 3.75rem;
+  block-size: 2.25rem;
+  padding: 0.2rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-sunken);
+}
+
+.knob {
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+
+.switch[aria-checked='true'] {
+  .track {
+    justify-content: flex-end;
+    background: var(--color-success);
+  }
+
+  .knob {
+    background: var(--color-surface);
+  }
+}
+
+.state {
+  min-inline-size: 2ch;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.choice {
+  @include button-reset;
+  @include focus-ring;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  min-block-size: var(--size-control);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border-soft);
+  border-radius: var(--radius-button);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-heavy);
+  text-align: center;
+
+  &[aria-pressed='true'] {
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-press);
+  }
+}
+
+.size[aria-pressed='true'] {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.aa {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.size[data-size='large'] .aa {
+  font-size: 1.5rem;
+}
+
+.size[data-size='larger'] .aa {
+  font-size: 1.875rem;
+}
+
+// A tiny picture of each look. Fixed colors on purpose: it shows the look, whatever the theme.
+.preview {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  max-inline-size: 5rem;
+  aspect-ratio: 3 / 2;
+  border-radius: var(--radius-chip);
+  background: var(--color-ground);
+}
+
+.page {
+  inline-size: 70%;
+  block-size: 60%;
+  border: 2px solid var(--color-line);
+  border-radius: 0.25rem;
+  background: var(--color-surface);
+}
+
+.look[data-look='dark'] {
+  .preview {
+    background: var(--color-ink);
+  }
+
+  .page {
+    border-color: var(--color-muted);
+    background: var(--color-ink);
+  }
+}
+
+.look[data-look='high-contrast'] {
+  .preview {
+    border: 2px solid var(--color-ink);
+    background: var(--color-surface);
+  }
+
+  .page {
+    border-color: var(--color-ink);
+  }
+}
+
+.tick {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-2));
+  inset-inline-end: calc(-1 * var(--space-2));
+  display: none;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 2px solid var(--color-bg-raised);
+  border-radius: 50%;
+  background: var(--color-success);
+  color: var(--color-surface);
+}
+
+.look[aria-pressed='true'] .tick {
+  display: grid;
+}
+
+.saved {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-string-text);
+  font-weight: var(--font-weight-heavy);
+}

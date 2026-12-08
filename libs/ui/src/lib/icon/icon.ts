@@ -18,7 +18,12 @@ export type IconName =
   | 'lock'
   | 'no'
   | 'person'
-  | 'send';
+  | 'send'
+  | 'id-card'
+  | 'sliders'
+  | 'cloud-check'
+  | 'download'
+  | 'chevron-down';
 
 const PATHS: Record<IconName, string> = {
   menu: 'M4 7h16M4 12h16M4 17h16',
@@ -47,6 +52,16 @@ const PATHS: Record<IconName, string> = {
   person: 'M12 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM5 20.5c.8-4 3.6-6 7-6s6.2 2 7 6',
   // paper plane
   send: 'M21 3L3 10.5l7 2.5 2.5 7zM10 13l11-10',
+  // a card with a small face on the left and two lines of text on the right
+  'id-card':
+    'M3.5 5.5h17v13h-17zM8.5 10a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM6 15.5c.5-1.2 1.4-1.8 2.5-1.8s2 .6 2.5 1.8M13.5 10.5h4M13.5 13.5h3',
+  // two sliders with knobs
+  sliders: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4',
+  // a cloud with a check inside
+  'cloud-check': 'M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5a4.5 4.5 0 0 0 0 9zM9.5 13.5l2 2 3.5-3.5',
+  // an arrow down onto a tray
+  download: 'M12 4v11M7 10.5l5 5 5-5M5 19.5h14',
+  'chevron-down': 'M6.5 9.5l5.5 5.5 5.5-5.5',
 };
 
 @Component({

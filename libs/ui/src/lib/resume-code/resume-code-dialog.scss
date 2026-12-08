@@ -133,3 +133,16 @@
   background: var(--color-bg-raised);
   color: var(--color-text);
 }
+
+.welcome {
+  justify-items: center;
+  text-align: center;
+
+  .actions {
+    justify-content: center;
+  }
+}
+
+.field::placeholder {
+  color: var(--color-text-muted);
+}

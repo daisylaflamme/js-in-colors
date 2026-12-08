@@ -27,13 +27,7 @@ const meta: Meta<LessonMenuComponent> = {
   parameters: { layout: 'fullscreen' },
   argTypes: {
     currentId: { control: 'select', options: lessons.map((l) => l.id) },
-    resumeCode: { control: 'text' },
-    themeWord: {
-      control: 'inline-radio',
-      options: ['', 'Auto', 'Light', 'Dark', 'High contrast'],
-      description: 'The Theme button (no button when empty)',
-    },
-    themeCycled: { action: 'themeCycled' },
+    homeLink: { control: 'text', description: 'Logo, "Your color path" and "Back to color path" link here' },
     closable: { control: 'boolean', description: 'Overlay mode: show the X button' },
     compact: { control: 'boolean', description: 'Phone overlay: no subtitles' },
     closeRequested: { action: 'closeRequested' },
@@ -42,8 +36,7 @@ const meta: Meta<LessonMenuComponent> = {
   args: {
     lessons,
     currentId: 'variables',
-    resumeCode: 'blue-fox-42',
-    themeWord: 'Auto',
+    homeLink: '/',
     closable: false,
     compact: false,
   },
@@ -65,9 +58,3 @@ export const NothingFinished: Story = {
   ...Desktop,
   args: { lessons: lessons.map((l) => ({ ...l, finished: false })), currentId: 'hello' },
 };
-
-/** The longest Theme word wraps inside the card instead of overflowing. */
-export const HighContrastTheme: Story = { ...Desktop, args: { themeWord: 'High contrast' } };
-
-/** No Theme button (e.g. a host that has no settings store). */
-export const WithoutThemeButton: Story = { ...Desktop, args: { themeWord: '' } };

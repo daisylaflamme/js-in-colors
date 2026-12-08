@@ -1,8 +1,8 @@
 /**
  * Resume-code sync (ADR 0018) on Home, against a live build (where the progress server runs):
  *   CYPRESS_chatMode=live npx nx e2e web-e2e --configuration=live --spec src/e2e/resume-sync.cy.ts
- * The progress server is faked with cy.intercept. Other builds have no "Use my code" button
- * (home.cy.ts checks the Pages-like build).
+ * The progress server is faked with cy.intercept. Other builds have no "Use a different pass" or
+ * "I have a pass" (home.cy.ts checks the Pages-like build).
  */
 import { pressEnter, tabTo } from '../support/keyboard';
 
@@ -32,6 +32,18 @@ beforeEach(() => {
 });
 
 const dialog = () => cy.get('jic-resume-code-dialog dialog');
+const chipCode = () => cy.get('button[jic-pass-chip] .code');
+
+/** Chip → My Pass → "Not you? Use a different pass", with the keyboard. */
+function openRestoreWithKeyboard(): void {
+  cy.get('h1').should('be.visible');
+  cy.get('#main').focus();
+  tabTo('button[jic-pass-chip]');
+  pressEnter();
+  tabTo('jic-my-pass-panel .different');
+  pressEnter();
+  dialog().should('have.attr', 'open');
+}
 
 for (const vp of [
   { name: 'phone', width: 390, height: 844 },
@@ -48,15 +60,16 @@ for (const vp of [
       }).as('claim');
       visitWithProgress(['hello'], false);
       // The code made on this device is only a label until the first save: it is never shown.
-      cy.get('jic-resume-code-pill code').should('have.text', 'Not saved online yet');
-      cy.get('jic-resume-code-pill button').should('not.be.visible');
+      chipCode().should('have.text', 'My pass');
+      cy.get('button[jic-pass-chip]').click();
+      cy.get('jic-pass-card .code').should('have.text', 'Not saved online yet');
       cy.checkPageA11y();
 
       cy.wait('@claim')
         .its('request.body')
         .should('deep.equal', { finishedIds: ['hello'], lastLessonId: 'hello' });
-      cy.get('jic-resume-code-pill code').should('have.text', 'gold-yak-55');
-      cy.get('jic-resume-code-pill button').should('be.visible');
+      cy.get('jic-pass-card .code').should('have.text', 'gold-yak-55');
+      chipCode().should('have.text', 'gold-yak-55');
       cy.window().then((win) => {
         const saved = JSON.parse(win.localStorage.getItem('jic.progress') ?? '{}') as Record<string, unknown>;
         expect(saved).to.include({ resumeCode: 'gold-yak-55', codeOnServer: true });
@@ -71,18 +84,22 @@ for (const vp of [
       cy.intercept('POST', '/api/progress/blue-fox-42', { statusCode: 204 }).as('save');
       visitWithProgress(['hello']);
 
-      tabTo('button.use-code');
-      pressEnter();
-      dialog().should('have.attr', 'open');
-      cy.focused().should('have.attr', 'autocomplete', 'off').type('Blue Fox 42');
+      openRestoreWithKeyboard();
+      cy.focused().should('have.attr', 'autocomplete', 'off').and('have.attr', 'placeholder', 'swift-dog-11');
+      cy.focused().type('Blue Fox 42');
       cy.checkPageA11y();
       pressEnter();
 
       cy.wait('@load');
+      cy.get('jic-resume-code-dialog h2').should(($h) =>
+        expect($h.text().trim()).to.eq('Welcome back, blue-fox-42!'),
+      );
+      cy.focused().should('have.text', 'Let’s go');
+      cy.checkPageA11y();
+      pressEnter();
       dialog().should('not.have.attr', 'open');
-      cy.focused().should('have.class', 'use-code');
-      cy.get('jic-resume-code-pill code').should('have.text', 'blue-fox-42');
-      cy.get('.restored').should('have.text', 'Welcome back! Your progress is here.');
+      cy.focused().should('match', 'button[jic-pass-chip]');
+      chipCode().should('have.text', 'blue-fox-42');
       cy.get('jic-color-path [data-state="finished"]').should('have.length', 3);
       cy.wait('@save')
         .its('request.body')
@@ -97,17 +114,34 @@ for (const vp of [
     it('says so when a code is not found, and changes nothing; Esc closes', () => {
       cy.intercept('GET', '/api/progress/*', { statusCode: 404, body: { error: 'not-found' } }).as('load');
       visitWithProgress(['hello']);
-      tabTo('button.use-code');
-      pressEnter();
+      openRestoreWithKeyboard();
       cy.focused().type('red-owl-17{enter}');
       cy.wait('@load');
-      cy.get('jic-resume-code-dialog [role="alert"]').should('contain.text', 'We could not find that code');
+      cy.get('jic-resume-code-dialog [role="alert"]').should('contain.text', 'That pass did not work');
       cy.focused().should('have.attr', 'aria-invalid', 'true');
       cy.checkPageA11y();
       cy.focused().type('{esc}');
       dialog().should('not.have.attr', 'open');
-      cy.focused().should('have.class', 'use-code');
-      cy.get('jic-resume-code-pill code').should('have.text', 'brave-otter-37');
+      cy.focused().should('match', 'button[jic-pass-chip]');
+      chipCode().should('have.text', 'brave-otter-37');
+    });
+
+    it('offers "I have a pass" to a first-time visitor', () => {
+      cy.intercept('GET', '/api/progress/swift-dog-11', {
+        statusCode: 200,
+        body: { finishedIds: ['hello'], lastLessonId: 'hello' },
+      }).as('load');
+      cy.visit('/');
+      cy.contains('button.have-pass', 'I have a pass').click();
+      dialog().should('have.attr', 'open');
+      cy.focused().type('swift-dog-11{enter}');
+      cy.wait('@load');
+      cy.get('jic-resume-code-dialog h2').should(($h) =>
+        expect($h.text().trim()).to.eq('Welcome back, swift-dog-11!'),
+      );
+      cy.focused().click();
+      cy.get('h1').should('have.text', 'Welcome back!');
+      cy.get('button.have-pass').should('not.exist');
     });
   });
 }
@@ -118,8 +152,7 @@ describeLive('resume-code sync in the dark and high-contrast themes', () => {
       cy.intercept('GET', '/api/progress/*', { statusCode: 404, body: { error: 'not-found' } });
       visitWithProgress([]);
       cy.document().then((doc) => doc.documentElement.setAttribute('data-theme', theme));
-      tabTo('button.use-code');
-      pressEnter();
+      openRestoreWithKeyboard();
       cy.focused().type('red-owl-17{enter}');
       cy.get('jic-resume-code-dialog [role="alert"]').should('not.be.empty');
       cy.checkPageA11y();

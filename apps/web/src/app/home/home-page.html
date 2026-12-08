@@ -1,54 +1,16 @@
 <header class="top">
   <jic-app-logo />
-  <div class="settings">
-    <jic-resume-code-pill
-      [code]="course.shownResumeCode()"
-      [pendingText]="codePending()"
-      [copyState]="copyState()"
-      (copyRequested)="copyResumeCode()"
-    />
-    @if (course.syncAvailable()) {
-      <button #restoreTrigger type="button" class="use-code" (click)="openRestore()">Use my code</button>
-      <jic-resume-code-dialog
-        [open]="restoreOpen()"
-        [returnFocusTo]="restoreTrigger"
-        [status]="restoreStatus()"
-        [currentCode]="course.shownResumeCode()"
-        (submitted)="restore($event)"
-        (closed)="closeRestore()"
-      />
-    }
-    <button
-      type="button"
-      jic-setting-toggle
-      label="Calm motion"
-      [pressed]="calmMotion()"
-      (click)="toggleCalmMotion()"
-    ></button>
-    <button
-      type="button"
-      jic-setting-toggle
-      label="Text size"
-      [value]="textSizeWord()"
-      (click)="cycleTextSize()"
-    ></button>
-    <button
-      type="button"
-      jic-setting-toggle
-      label="Theme"
-      [value]="themeWord()"
-      (click)="cycleTheme()"
-    ></button>
-    <p class="u-visually-hidden settings-status" role="status">{{ settingsStatus() }}</p>
-    <p class="u-visually-hidden restored" role="status">{{ restoreMessage() }}</p>
-  </div>
+  <jic-pass-area />
 </header>
 
 <section class="welcome" aria-labelledby="home-title">
   <jic-dot-character class="welcome-dot" />
   <div class="welcome-text">
-    <h1 id="home-title">{{ course.isNewVisitor() ? 'Hi, explorer!' : 'Welcome back, explorer!' }}</h1>
+    <h1 id="home-title">{{ course.isNewVisitor() ? 'Hi, explorer!' : 'Welcome back!' }}</h1>
     <p class="lead">{{ lead() }}</p>
+    @if (course.syncAvailable() && course.isNewVisitor()) {
+      <button #havePass type="button" class="have-pass" (click)="openRestore(havePass)">I have a pass</button>
+    }
   </div>
   @if (course.certificateEarned()) {
     <a class="continue" routerLink="/certificate">
@@ -66,7 +28,7 @@
 <section class="path-card" aria-labelledby="path-title">
   <div class="path-head">
     <h2 id="path-title">Your color path</h2>
-    <p>Tap any color to explore. No rush, no locks.</p>
+    <p>Tap any color to explore.</p>
   </div>
   <jic-color-path
     label="Lessons on your color path"
@@ -77,5 +39,3 @@
     <jic-dot-character jicPathGuide class="path-dot" />
   </jic-color-path>
 </section>
-
-<jic-concept-chip-list class="legend" label="What the colors mean:" [concepts]="legend" />

@@ -21,9 +21,16 @@ export interface SettingsState {
   readonly calmMotion: boolean;
   readonly textSize: TextSize;
   readonly theme: Theme;
+  /** "Read to me": each lesson scene is read aloud when it appears (where the browser can speak). */
+  readonly readAloud: boolean;
 }
 
-export const initialSettings: SettingsState = { calmMotion: false, textSize: 'normal', theme: 'auto' };
+export const initialSettings: SettingsState = {
+  calmMotion: false,
+  textSize: 'normal',
+  theme: 'auto',
+  readAloud: false,
+};
 
 export const SettingsActions = createActionGroup({
   source: 'Settings',
@@ -33,6 +40,7 @@ export const SettingsActions = createActionGroup({
     'Calm Motion Toggled': emptyProps(),
     'Text Size Changed': props<{ textSize: TextSize }>(),
     'Theme Changed': props<{ theme: Theme }>(),
+    'Read Aloud Toggled': emptyProps(),
   },
 });
 
@@ -54,7 +62,9 @@ export const settingsFeature = createFeature({
     on(SettingsActions.calmMotionToggled, (state) => ({ ...state, calmMotion: !state.calmMotion })),
     on(SettingsActions.textSizeChanged, (state, { textSize }) => ({ ...state, textSize })),
     on(SettingsActions.themeChanged, (state, { theme }) => ({ ...state, theme })),
+    on(SettingsActions.readAloudToggled, (state) => ({ ...state, readAloud: !state.readAloud })),
   ),
 });
 
-export const { selectSettingsState, selectCalmMotion, selectTextSize, selectTheme } = settingsFeature;
+export const { selectSettingsState, selectCalmMotion, selectTextSize, selectTheme, selectReadAloud } =
+  settingsFeature;

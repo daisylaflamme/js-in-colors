@@ -1,0 +1,40 @@
+<dialog
+  jicModalDialog
+  class="flyout"
+  aria-label="My pass and settings"
+  [id]="dialogId()"
+  [open]="open()"
+  [returnFocusTo]="returnFocusTo()"
+  (dismissed)="closed.emit()"
+>
+  <div class="box">
+    <span class="grab" aria-hidden="true"></span>
+    <div class="tabs">
+      <button
+        type="button"
+        class="tab"
+        data-autofocus
+        [attr.aria-pressed]="tab() === 'pass'"
+        (click)="tabChanged.emit('pass')"
+      >
+        <jic-icon name="id-card" />
+        My Pass
+      </button>
+      <button
+        type="button"
+        class="tab"
+        [attr.aria-pressed]="tab() === 'settings'"
+        (click)="tabChanged.emit('settings')"
+      >
+        <jic-icon name="sliders" />
+        Settings
+      </button>
+      <button type="button" class="close" aria-label="Close" (click)="closed.emit()">
+        <jic-icon name="close" [size]="28" />
+      </button>
+    </div>
+    <div class="content">
+      <ng-content />
+    </div>
+  </div>
+</dialog>

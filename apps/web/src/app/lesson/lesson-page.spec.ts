@@ -1,6 +1,23 @@
 import { TestBed } from '@angular/core/testing';
-import { LESSON_SOURCE, memoryProgressStorage, type LessonSource } from '@jic/data-access';
+import { provideStore } from '@ngrx/store';
+import {
+  initialSettings,
+  LESSON_SOURCE,
+  memoryProgressStorage,
+  type LessonSource,
+  provideSettings,
+  SETTINGS_STORAGE,
+} from '@jic/data-access';
 import { provideRouter } from '@angular/router';
+
+/** The settings store (the pass chip reads it), with nothing saved. */
+const settings = [
+  provideStore(),
+  provideSettings(),
+  { provide: SETTINGS_STORAGE, useValue: { read: () => initialSettings, write: () => undefined } },
+];
+import { signal } from '@angular/core';
+import { SpeechService } from '../shell/speech.service';
 import { LessonPage } from './lesson-page';
 
 /** These tests use the real lessons compiled from content/ (Variables, Hello), unless given a source. */
@@ -10,6 +27,7 @@ describe('LessonPage', () => {
       providers: [
         provideRouter([]),
         memoryProgressStorage().provider,
+        ...settings,
         ...(source ? [{ provide: LESSON_SOURCE, useValue: source }] : []),
       ],
     });
@@ -93,7 +111,9 @@ describe('LessonPage', () => {
   });
 
   it('keeps a Tip opened while the lesson is still loading (regression)', async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), memoryProgressStorage().provider] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), memoryProgressStorage().provider, ...settings],
+    });
     const fixture = TestBed.createComponent(LessonPage);
     fixture.componentRef.setInput('lessonId', 'variables');
     fixture.detectChanges(); // first render; the lesson is still loading
@@ -106,7 +126,9 @@ describe('LessonPage', () => {
   it('keeps a Tip tapped while the page was starting up (prerendered page, ADR 0014)', async () => {
     // Event replay can deliver a tap before the page's first change detection. The first run of
     // the "new lesson closes Tip and Library" effect must not close it.
-    TestBed.configureTestingModule({ providers: [provideRouter([]), memoryProgressStorage().provider] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), memoryProgressStorage().provider, ...settings],
+    });
     const fixture = TestBed.createComponent(LessonPage);
     fixture.componentRef.setInput('lessonId', 'variables');
     const page = fixture.componentInstance as unknown as { toggleTip(trigger: HTMLElement): void };
@@ -138,5 +160,41 @@ describe('LessonPage', () => {
     expect(el.querySelector('.lead')?.textContent).toContain('coming soon');
     expect(el.querySelector('jic-scene-host')).toBeNull();
     expect(el.querySelector('jic-library-panel')?.textContent).toContain('Page magic is coming soon');
+  });
+
+  it('reads each scene aloud once when the Read to me setting is on, and stops when leaving', async () => {
+    const speech = {
+      available: true,
+      speaking: signal(false),
+      speak: vi.fn(),
+      stop: vi.fn(),
+      toggle: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        memoryProgressStorage().provider,
+        provideStore(),
+        provideSettings(),
+        {
+          provide: SETTINGS_STORAGE,
+          useValue: { read: () => ({ ...initialSettings, readAloud: true }), write: () => undefined },
+        },
+        { provide: SpeechService, useValue: speech },
+      ],
+    });
+    const fixture = TestBed.createComponent(LessonPage);
+    fixture.componentRef.setInput('lessonId', 'variables');
+    await fixture.whenStable();
+    expect(speech.speak).toHaveBeenCalledOnce();
+    expect(speech.speak.mock.calls[0][0]).toMatch(/^Variables /); // the first scene starts with the title
+    await fixture.whenStable();
+    expect(speech.speak).toHaveBeenCalledOnce(); // not again for the same scene
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('jic-scene-nav .next')?.click();
+    await fixture.whenStable();
+    expect(speech.speak).toHaveBeenCalledTimes(2);
+    expect(speech.speak.mock.calls[1][0]).not.toMatch(/^Variables /);
+    fixture.destroy();
+    expect(speech.stop).toHaveBeenCalled();
   });
 });

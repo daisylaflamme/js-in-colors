@@ -1,0 +1,89 @@
+<h2 class="title" [id]="titleId">Make it comfy</h2>
+
+<div class="row switch-row">
+  <div class="words">
+    <span class="name" [id]="ids.calm">Calm motion</span>
+    <span class="hint" [id]="ids.calmHint">Less moving things</span>
+  </div>
+  <button
+    type="button"
+    role="switch"
+    class="switch"
+    [attr.aria-checked]="calmMotion()"
+    [attr.aria-labelledby]="ids.calm"
+    [attr.aria-describedby]="ids.calmHint"
+    (click)="calmMotionToggled.emit()"
+  >
+    <span class="track"><span class="knob"></span></span>
+    <span class="state" aria-hidden="true">{{ calmMotion() ? 'On' : 'Off' }}</span>
+  </button>
+</div>
+
+<div class="row" role="group" [attr.aria-labelledby]="ids.size" [attr.aria-describedby]="ids.sizeHint">
+  <div class="words">
+    <span class="name" [id]="ids.size">Text size</span>
+    <span class="hint" [id]="ids.sizeHint">Make words bigger</span>
+  </div>
+  <div class="choices">
+    @for (size of sizes; track size.value) {
+      <button
+        type="button"
+        class="choice size"
+        [attr.data-size]="size.value"
+        [attr.aria-pressed]="textSize() === size.value"
+        (click)="textSizeChanged.emit(size.value)"
+      >
+        <span class="aa" aria-hidden="true">Aa</span>
+        <span class="word">{{ size.word }}</span>
+      </button>
+    }
+  </div>
+</div>
+
+<div class="row" role="group" [attr.aria-labelledby]="ids.colors" [attr.aria-describedby]="ids.colorsHint">
+  <div class="words">
+    <span class="name" [id]="ids.colors">Colors</span>
+    <span class="hint" [id]="ids.colorsHint">Pick a look</span>
+  </div>
+  <div class="choices">
+    @for (look of themes; track look.value) {
+      <button
+        type="button"
+        class="choice look"
+        [attr.data-look]="look.value"
+        [attr.aria-pressed]="theme() === look.value"
+        (click)="themeChanged.emit(look.value)"
+      >
+        <span class="preview" aria-hidden="true"><span class="page"></span></span>
+        <span class="word">{{ look.word }}</span>
+        <span class="tick" aria-hidden="true"><jic-icon name="check" [size]="16" /></span>
+      </button>
+    }
+  </div>
+</div>
+
+@if (readAloudAvailable()) {
+  <div class="row switch-row">
+    <div class="words">
+      <span class="name" [id]="ids.read">Read to me</span>
+      <span class="hint" [id]="ids.readHint">Reads each page out loud</span>
+    </div>
+    <button
+      type="button"
+      role="switch"
+      class="switch"
+      [attr.aria-checked]="readAloud()"
+      [attr.aria-labelledby]="ids.read"
+      [attr.aria-describedby]="ids.readHint"
+      (click)="readAloudToggled.emit()"
+    >
+      <span class="track"><span class="knob"></span></span>
+      <span class="state" aria-hidden="true">{{ readAloud() ? 'On' : 'Off' }}</span>
+    </button>
+  </div>
+}
+
+<p class="saved">
+  <jic-icon name="cloud-check" />
+  <span>{{ savedText() }}</span>
+</p>

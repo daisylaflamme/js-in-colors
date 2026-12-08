@@ -70,27 +70,9 @@
   </ol>
 </nav>
 
-<aside class="account" aria-label="Your progress">
-  <p>
-    <strong>No account needed.</strong>
-    <span class="detail"> Your progress saves on this device.</span>
-    @if (resumeCode(); as code) {
-      Resume code: <span class="code">{{ code }}</span>
-    }
-  </p>
-  @if (themeWord(); as word) {
-    <button
-      type="button"
-      jic-setting-toggle
-      class="theme"
-      label="Theme"
-      [value]="word"
-      (click)="cycleTheme()"
-    ></button>
-    <p class="u-visually-hidden" role="status">
-      @if (themePressed()) {
-        Theme: {{ word }}
-      }
-    </p>
-  }
-</aside>
+@if (homeLink(); as home) {
+  <a class="back-home" [routerLink]="home">
+    <jic-icon name="arrow-left" />
+    Back to color path
+  </a>
+}

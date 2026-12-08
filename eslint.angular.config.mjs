@@ -36,7 +36,15 @@ export default [
       // These attribute components render their own accessible content.
       '@angular-eslint/template/elements-content': [
         'error',
-        { allowList: ['jic-menu-button', 'jic-code-peek-toggle', 'jic-replay-button', 'jic-setting-toggle'] },
+        {
+          allowList: [
+            'jic-menu-button',
+            'jic-code-peek-toggle',
+            'jic-replay-button',
+            'jic-setting-toggle',
+            'jic-pass-chip',
+          ],
+        },
       ],
       '@angular-eslint/template/no-positive-tabindex': 'error',
     },
