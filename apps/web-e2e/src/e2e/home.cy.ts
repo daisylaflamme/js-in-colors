@@ -1,5 +1,6 @@
 /**
- * Home (the color path, mockup 08), progress saved on this device, and the global settings.
+ * Home (the color path, mockups 39, 40), progress saved on this device, and the global settings
+ * (in the pass flyout's Settings tab; the flyout itself is covered by pass.cy.ts).
  * Progress and settings live in localStorage (ADR 0008); Cypress clears it between tests.
  */
 import { emulateReducedMotion, followFocusedLink, pressEnter, tabTo } from '../support/keyboard';
@@ -14,10 +15,17 @@ const VIEWPORTS = [
 const CODE = /^[a-z]{2,8}-[a-z]{3,7}-[1-9][0-9]$/;
 
 const continueLink = () => cy.get('a.continue');
-const resumeCode = () => cy.get('jic-resume-code-pill code');
-const calmToggle = () => cy.contains('button[jic-setting-toggle]', 'Calm motion');
-const textSizeToggle = () => cy.contains('button[jic-setting-toggle]', 'Text size');
-const themeToggle = () => cy.contains('button[jic-setting-toggle]', 'Theme');
+const resumeCode = () => cy.get('button[jic-pass-chip] .code');
+const calmSwitch = () => cy.get('jic-settings-panel button[role="switch"]').first();
+const textSize = (word: string) => cy.contains('jic-settings-panel .size', word);
+const look = (word: string) => cy.contains('jic-settings-panel .look', word);
+
+/** Opens the chip's flyout on the Settings tab. */
+function openSettings(): void {
+  cy.get('button[jic-pass-chip]').click();
+  cy.contains('jic-pass-flyout .tab', 'Settings').click();
+  cy.get('jic-settings-panel').should('be.visible');
+}
 
 /** Visit with progress already saved, as if the child had been here before. */
 function visitWithProgress(path: string, finishedIds: string[], lastLessonId: string | null): void {
@@ -45,8 +53,9 @@ for (const vp of VIEWPORTS) {
         .should('contain.text', 'Start: Hello, JavaScript!')
         .and('have.attr', 'href', '/lesson/hello');
       cy.get('nav[aria-label="Lessons"]').should('not.exist'); // Home has no lesson menu
-      // No progress server in this build (like the public site): no "Use my code" (ADR 0018).
-      cy.get('button.use-code').should('not.exist');
+      // No progress server in this build: no "I have a pass" (ADR 0018).
+      cy.get('button.have-pass').should('not.exist');
+      cy.get('jic-concept-chip-list').should('not.exist'); // no legend row (calm Home)
       cy.get('jic-color-path li').should('have.length', 11);
       cy.get('jic-color-path [aria-current="step"]').should('contain.text', 'Hello, JavaScript!');
       cy.checkPageA11y();
@@ -54,7 +63,7 @@ for (const vp of VIEWPORTS) {
 
     it('shows saved progress on the path', () => {
       visitWithProgress('/', ['hello', 'output'], 'output');
-      cy.get('h1').should('have.text', 'Welcome back, explorer!');
+      cy.get('h1').should('have.text', 'Welcome back!');
       continueLink().should('contain.text', 'Continue: Variables');
       cy.get('jic-color-path [data-state="finished"]').should('have.length', 2);
       cy.get('jic-color-path [data-state="current"]')
@@ -96,8 +105,9 @@ describe('progress on this device', () => {
         cy.window().then((win) =>
           expect(JSON.parse(win.localStorage.getItem('jic.progress') ?? '{}').resumeCode).to.eq(code),
         );
+        cy.viewport(1440, 900);
         cy.visit('/lesson/variables');
-        cy.get('jic-lesson-menu .code').should('have.text', code);
+        cy.get('jic-lesson-header button[jic-pass-chip] .code').should('have.text', code);
       });
   });
 
@@ -124,20 +134,11 @@ describe('progress on this device', () => {
     tabTo('jic-lesson-header a', 'JavaScript in Colors'); // the logo links home
     followFocusedLink();
     cy.location('pathname').should('eq', '/');
-    cy.get('h1').should('have.text', 'Welcome back, explorer!');
+    cy.get('h1').should('have.text', 'Welcome back!');
     cy.get('jic-color-path [data-state="finished"]')
       .should('have.length', 1)
       .and('contain.text', 'Hello, JavaScript!');
     continueLink().should('contain.text', 'Continue: Say it out loud');
-  });
-
-  it('copies the resume code and says so', () => {
-    cy.viewport(1440, 900);
-    visitWithProgress('/', [], null);
-    cy.window().then((win) => cy.stub(win.navigator.clipboard, 'writeText').as('writeText').resolves());
-    cy.get('jic-resume-code-pill button').should('have.attr', 'aria-label', 'Copy resume code').click();
-    cy.get('@writeText').should('have.been.calledOnceWith', 'brave-otter-37');
-    cy.get('jic-resume-code-pill [role="status"]').should('have.text', 'Copied!');
   });
 
   it('starts fresh when saved progress is broken', () => {
@@ -158,7 +159,9 @@ describe('progress on this device', () => {
     });
     cy.get('h1').should('have.text', 'Hi, explorer!');
     resumeCode().invoke('text').should('match', CODE);
-    calmToggle().click().should('have.attr', 'aria-pressed', 'true');
+    openSettings();
+    calmSwitch().click().should('have.attr', 'aria-checked', 'true');
+    cy.focused().type('{esc}');
     continueLink().click();
     cy.get('h1').should('have.text', 'Hello, JavaScript!');
   });
@@ -170,80 +173,70 @@ describe('settings', () => {
   it('Calm motion and Text size apply at once and are remembered', () => {
     cy.viewport(1440, 900);
     cy.visit('/');
-    calmToggle().should('have.attr', 'aria-pressed', 'false').click();
-    calmToggle().should('have.attr', 'aria-pressed', 'true');
+    openSettings();
+    calmSwitch().should('have.attr', 'aria-checked', 'false').click();
+    calmSwitch().should('have.attr', 'aria-checked', 'true');
     cy.get('html').should('have.attr', 'data-motion', 'calm');
 
-    textSizeToggle().should('contain.text', 'Text size: Normal').click();
-    textSizeToggle().should('contain.text', 'Text size: Bigger').click();
-    textSizeToggle().should('contain.text', 'Text size: Biggest');
+    textSize('Normal').should('have.attr', 'aria-pressed', 'true');
+    textSize('Bigger').click().should('have.attr', 'aria-pressed', 'true');
     cy.get('html').should('have.attr', 'data-text-size', 'larger').and('have.css', 'font-size', '20px');
-    cy.get('.settings-status').should('have.text', 'Text size: Biggest');
     cy.checkPageA11y();
 
     cy.reload();
-    calmToggle().should('have.attr', 'aria-pressed', 'true');
     cy.get('html').should('have.attr', 'data-motion', 'calm').and('have.css', 'font-size', '20px');
     cy.document().then((doc) => {
       expect(doc.documentElement.scrollWidth).to.be.at.most(doc.documentElement.clientWidth);
     });
-
-    textSizeToggle().click(); // back to Normal
+    openSettings();
+    calmSwitch().should('have.attr', 'aria-checked', 'true');
+    textSize('Normal').click(); // back to Normal
     cy.get('html').should('not.have.attr', 'data-text-size');
   });
 
-  it('Theme steps through the themes with the keyboard, is announced, and is remembered', () => {
+  it('Colors are picked with the keyboard and remembered', () => {
     cy.viewport(1440, 900);
     cy.visit('/');
     cy.get('html').should('not.have.attr', 'data-theme');
-    themeToggle().should('contain.text', 'Theme: Auto');
-
-    tabTo('button[jic-setting-toggle]', 'Theme');
+    cy.get('h1').should('be.visible');
+    cy.get('#main').focus();
+    tabTo('button[jic-pass-chip]');
     pressEnter();
-    themeToggle().should('contain.text', 'Theme: Light');
-    cy.get('html').should('have.attr', 'data-theme', 'light');
+    tabTo('jic-pass-flyout .tab', 'Settings');
     pressEnter();
-    themeToggle().should('contain.text', 'Theme: Dark');
+    tabTo('jic-settings-panel .look', 'Dark');
+    pressEnter();
+    look('Dark').should('have.attr', 'aria-pressed', 'true');
     cy.get('html').should('have.attr', 'data-theme', 'dark');
-    cy.get('.settings-status').should('have.text', 'Theme: Dark');
     cy.checkPageA11y();
 
     cy.reload();
     cy.get('html').should('have.attr', 'data-theme', 'dark');
-    themeToggle().should('contain.text', 'Theme: Dark');
-    tabTo('button[jic-setting-toggle]', 'Theme');
-    pressEnter();
-    themeToggle().should('contain.text', 'Theme: High contrast');
+    openSettings();
+    look('Dark').should('have.attr', 'aria-pressed', 'true');
+    look('High contrast').click();
     cy.get('html').should('have.attr', 'data-theme', 'high-contrast');
     cy.checkPageA11y();
-    pressEnter();
-    cy.get('html').should('not.have.attr', 'data-theme');
   });
 
   for (const vp of [VIEWPORTS[0], VIEWPORTS[2]]) {
-    it(`the lesson menu has the Theme button too, and it fits (${vp.name})`, () => {
+    it(`a lesson has the pass chip in its header and "Back to color path" in its menu (${vp.name})`, () => {
       cy.viewport(vp.width, vp.height);
       cy.visit('/lesson/hello');
+      cy.get('aside[aria-label="Your progress"]').should('not.exist'); // the old code and theme card
+      cy.get('jic-lesson-header button[jic-pass-chip]').click();
+      cy.contains('jic-pass-flyout .tab', 'Settings').click();
+      look('High contrast').click();
+      cy.get('html').should('have.attr', 'data-theme', 'high-contrast');
+      cy.checkPageA11y();
+      cy.focused().type('{esc}');
+      cy.focused().should('match', 'button[jic-pass-chip]');
       if (vp.name === 'phone') {
-        tabTo('button[aria-label="Lesson menu"]');
-        pressEnter();
+        cy.get('button[aria-label="Lesson menu"]').click();
         cy.get('dialog#lesson-menu').should('have.attr', 'open');
       }
-      const card = 'aside[aria-label="Your progress"]';
-      tabTo(`${card} button[jic-setting-toggle]`, 'Theme');
-      for (const word of ['Light', 'Dark', 'High contrast']) {
-        pressEnter();
-        cy.get(card)
-          .find('[role="status"]')
-          .should(($s) => expect($s.text().trim()).to.eq(`Theme: ${word}`));
-      }
-      cy.get('html').should('have.attr', 'data-theme', 'high-contrast');
-      cy.get(card).then(($card) => {
-        const box = $card[0].getBoundingClientRect();
-        const pill = $card.find('button[jic-setting-toggle]')[0].getBoundingClientRect();
-        expect(pill.right, 'Theme pill stays inside the card').to.be.at.most(box.right + 0.5);
-      });
-      cy.checkPageA11y();
+      cy.contains('jic-lesson-menu a.back-home', 'Back to color path').click();
+      cy.location('pathname').should('eq', '/');
     });
   }
 
@@ -259,7 +252,9 @@ describe('settings', () => {
     cy.viewport(1440, 900);
     cy.then(() => emulateReducedMotion('no-preference')); // the toggle alone must be enough
     cy.visit('/');
-    calmToggle().click();
+    openSettings();
+    calmSwitch().click();
+    cy.focused().type('{esc}');
     cy.document().should((doc) => expect(runningAnimations(doc)).to.have.length(0));
 
     continueLink().click();

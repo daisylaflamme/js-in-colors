@@ -1,0 +1,53 @@
+<h2 class="title">
+  @if (code()) {
+    Welcome back, <span class="code">{{ code() }}</span
+    >!
+  } @else {
+    Your Explorer Pass
+  }
+</h2>
+
+<jic-pass-card
+  [code]="code()"
+  [pendingText]="pendingText()"
+  [avatarId]="avatarId()"
+  [finished]="finished()"
+  [total]="total()"
+/>
+
+<p class="info">
+  <jic-icon name="cloud-check" [size]="28" />
+  <span>
+    @if (synced()) {
+      Your progress is saved under this pass. Use this code on any device to keep going.
+    } @else {
+      Your progress is saved on this device.
+    }
+  </span>
+</p>
+
+@if (code()) {
+  <div class="download">
+    <button type="button" class="primary" (click)="downloadRequested.emit()">
+      <jic-icon name="download" />
+      Download my pass picture
+    </button>
+    <p class="caption">Saves a picture in your Downloads folder</p>
+    <p class="status" role="status">
+      @switch (pictureState()) {
+        @case ('saved') {
+          Your pass picture is saved.
+        }
+        @case ('failed') {
+          This browser could not make the picture.
+        }
+      }
+    </p>
+  </div>
+}
+
+@if (synced()) {
+  <button type="button" class="different" (click)="restoreRequested.emit()">
+    Not you? Use a different pass
+  </button>
+}

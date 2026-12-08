@@ -2,10 +2,9 @@ import { provideRouter } from '@angular/router';
 import { applicationConfig, type Meta, type StoryObj } from '@storybook/angular';
 import { ColorPathComponent, type ColorPathNode, type ColorPathState } from './color-path/color-path';
 import { ConceptChipListComponent } from './concept-chip/concept-chip-list';
-import { ResumeCodePillComponent } from './resume-code/resume-code-pill';
 import { SettingToggleComponent } from './setting-toggle/setting-toggle';
 
-/** Pieces of the Home screen (mockup 08). */
+/** Pieces of the Home screen (mockups 39, 40). The pass chip and flyout are under Pass. */
 const meta: Meta = {
   title: 'Home/Color path and header',
   decorators: [applicationConfig({ providers: [provideRouter([])] })],
@@ -50,35 +49,18 @@ export const ColorPath: StoryObj<PathArgs> = {
   }),
 };
 
+/** Tablet and phone: the vertical zigzag, labels right of each shape (mockup 40). */
+export const ColorPathTablet: StoryObj<PathArgs> = {
+  ...ColorPath,
+  globals: { viewport: { value: 'tablet' } },
+};
+
+export const ColorPathPhone: StoryObj<PathArgs> = {
+  ...ColorPath,
+  globals: { viewport: { value: 'phone' } },
+};
+
 export const ColorPathNewVisitor: StoryObj<PathArgs> = { ...ColorPath, args: { finished: 0 } };
-
-type PillArgs = {
-  code: string;
-  copyState: 'idle' | 'copied' | 'failed';
-  pendingText: string;
-  copyRequested?: () => void;
-};
-
-export const ResumeCode: StoryObj<PillArgs> = {
-  args: { code: 'blue-fox-42', copyState: 'idle', pendingText: '' },
-  argTypes: {
-    code: { control: 'text' },
-    pendingText: { control: 'text' },
-    copyState: { control: 'inline-radio', options: ['idle', 'copied', 'failed'] },
-    copyRequested: { action: 'copyRequested' },
-  },
-  render: (args) => ({
-    props: args,
-    moduleMetadata: { imports: [ResumeCodePillComponent] },
-    template: `<jic-resume-code-pill [code]="code" [copyState]="copyState" [pendingText]="pendingText" (copyRequested)="copyRequested()" />`,
-  }),
-};
-
-/** Where the server issues codes (ADR 0018), before the first save: no code to copy yet. */
-export const ResumeCodeComing: StoryObj<PillArgs> = {
-  ...ResumeCode,
-  args: { code: '', copyState: 'idle', pendingText: 'Comes after your first lesson' },
-};
 
 type ToggleArgs = { calm: boolean; textSize: string };
 

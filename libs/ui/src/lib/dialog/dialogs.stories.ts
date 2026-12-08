@@ -91,26 +91,28 @@ export const MenuOverlay: StoryObj = {
  * "Use your resume code" (ADR 0018), on Home where the progress server runs. Pick a status to
  * see each message; the form itself only sends what was typed.
  */
-export const ResumeCode: StoryObj<{ status: ResumeCodeStatus; currentCode: string }> = {
-  args: { status: 'idle', currentCode: 'brave-otter-37' },
+export const ResumeCode: StoryObj<{ status: ResumeCodeStatus; currentCode: string; welcomeCode: string }> = {
+  args: { status: 'idle', currentCode: 'brave-otter-37', welcomeCode: '' },
   argTypes: {
     status: {
       control: 'select',
       options: ['idle', 'busy', 'invalid', 'not-found', 'resting', 'offline'],
     },
     currentCode: { control: 'text' },
+    welcomeCode: { control: 'text', description: 'Set: the "Welcome back" step after a pass came back' },
   },
   render: (args) => ({
     props: { ...args, open: false },
     moduleMetadata: { imports: [ResumeCodeDialogComponent] },
     template: `
       <div style="padding:24px">
-        <button #opener type="button" (click)="open = true">Use my code</button>
+        <button #opener type="button" (click)="open = true">Use a different pass</button>
         <jic-resume-code-dialog
           [open]="open"
           [returnFocusTo]="opener"
           [status]="status"
           [currentCode]="currentCode"
+          [welcomeCode]="welcomeCode"
           (closed)="open = false"
         />
       </div>`,

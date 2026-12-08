@@ -8,9 +8,6 @@
       homeLink="/"
       [lessons]="menuItems()"
       [currentId]="currentLessonId()"
-      [resumeCode]="course.shownResumeCode()"
-      [themeWord]="themeWord()"
-      (themeCycled)="cycleTheme()"
     />
   } @else {
     <jic-overlay-panel
@@ -25,13 +22,10 @@
           homeLink="/"
           [lessons]="menuItems()"
           [currentId]="currentLessonId()"
-          [resumeCode]="course.shownResumeCode()"
-          [themeWord]="themeWord()"
           [closable]="true"
           [compact]="compactMenu()"
           (closeRequested)="shell.closeOverlayMenu()"
           (lessonChosen)="shell.closeOverlayMenu()"
-          (themeCycled)="cycleTheme()"
         />
       }
     </jic-overlay-panel>

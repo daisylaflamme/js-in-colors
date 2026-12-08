@@ -22,6 +22,16 @@ Fonts in the images are approximate (rendered with a fallback). The real app use
 | 14 | `14-phone-menu-open.png` | Phone: menu as an overlay |
 | 15 | `15-phone-library-sheet.png` | Phone: Library as a bottom sheet |
 | 16 | `16-phone-tip.png` | Phone: Tip card above the tab bar |
+| 33 | `33-my-pass-desktop.png` | Pass flyout, My Pass tab (desktop, right panel) |
+| 34 | `34-settings-desktop.png` | Pass flyout, Settings tab "Make it comfy" (desktop) |
+| 35 | `35-my-pass-tablet.png` | My Pass tab (tablet) |
+| 36 | `36-settings-tablet.png` | Settings tab (tablet) |
+| 37 | `37-my-pass-phone.png` | My Pass tab (phone, bottom sheet) |
+| 38 | `38-settings-phone.png` | Settings tab (phone, bottom sheet) |
+| 39 | `39-home-desktop-closed.png` | Home with the pass chip (desktop, flyout closed) |
+| 40 | `40-home-tablet-closed.png` | Home with the pass chip (tablet: vertical zigzag path) |
+
+The Explorer Pass, the Settings flyout, the calmer Home and the path tooltips are specified in [`pass-and-settings.md`](pass-and-settings.md). Where it and mockups 33-40 differ from 01-16 (Home header, the lesson menu's code and theme card), they win. Mockups 17-32 named there were never added to the repo.
 
 ## The lesson screen (the main screen)
 
@@ -76,7 +86,8 @@ Home, chat and certificate are only mocked at desktop. On smaller screens: stack
 
 ## Other screens
 
-- **Home / color path (08):** header with resume code pill + Copy, "Calm motion", "Text size" and "Theme" toggles (Theme is not in the PNG: Auto / Light / Dark / High contrast, same pill as Text size); where the progress server runs (the live build, ADR 0018), a "Use my code" pill after the resume code opens a modal form (title, a short why, the field with a "looks like blue-fox-42" hint, "Bring back my progress" and Cancel; problems show under the field with an icon). There, until the server issues the device's code (its first save), the pill reads "Resume code: Comes after your first lesson" (or "Not saved online yet" once lessons are done but the server could not be reached) in muted text with no Copy button. Not in the PNG; Dot greeting; **Continue: Variables** button; a zigzag path of the 10 lessons as concept shapes (finished = check, current = dashed ring with Dot beside it, last = star "Your certificate!"); legend "What the colors mean".
+- **Home / color path (39, 40; replaces 08's header and legend):** the logo and the pass chip only (avatar + code + chevron from sm up, avatar only on phones), "Welcome back!" (or "Hi, explorer!" on a first visit, with an "I have a pass" link where progress syncs), **Continue**, and the path: lesson names only, the topic in a tooltip on hover, focus and tap. Desktop: horizontal zigzag. Tablet and phone: vertical zigzag, labels right of the shapes on the card's color. Calm motion, Text size, Colors and Read to me are in the flyout's Settings tab (34, 36, 38), not on Home.
+- **Home before the pass (08, superseded):** header with resume code pill + Copy, "Calm motion", "Text size" and "Theme" toggles (Theme is not in the PNG: Auto / Light / Dark / High contrast, same pill as Text size); where the progress server runs (the live build, ADR 0018), a "Use my code" pill after the resume code opens a modal form (title, a short why, the field with a "looks like blue-fox-42" hint, "Bring back my progress" and Cancel; problems show under the field with an icon). There, until the server issues the device's code (its first save), the pill reads "Resume code: Comes after your first lesson" (or "Not saved online yet" once lessons are done but the server could not be reached) in muted text with no Copy button. Not in the PNG; Dot greeting; **Continue: Variables** button; a zigzag path of the 10 lessons as concept shapes (finished = check, current = dashed ring with Dot beside it, last = star "Your certificate!"); legend "What the colors mean".
 - **Ask Dot (09):** demo mode pill, message list, typing indicator, suggested questions, input + Send, and a "Dot's safe chat rules" panel. A "Back to the lesson" link returns to the lesson. Chat is in memory only.
 - **Certificate (10):** "Certificate of Discovery", name typed by the child (label: "Name on the certificate", note that it stays on this device), Download and Print, the six concept shapes, Dot, date, seal.
 - **Tokens (11):** the concept palette.

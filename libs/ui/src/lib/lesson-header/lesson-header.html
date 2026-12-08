@@ -4,6 +4,7 @@
     <jic-app-logo class="logo" [link]="homeLink()" />
   }
   <p class="count"><span class="count-word">Lesson </span>{{ lessonNumber() }} of {{ lessonCount() }}</p>
+  <span class="end"><ng-content select="[jicHeaderEnd]" /></span>
 </div>
 
 <h1 class="title">{{ title() }}</h1>

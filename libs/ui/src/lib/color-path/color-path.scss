@@ -17,31 +17,52 @@
   isolation: isolate;
 }
 
-// Phone and tablet: one stop per row, a straight line down to the next box.
+// Phone and tablet (mockup 40): a vertical zigzag. Every second stop sits --shift to the right,
+// and the line runs from the centre of one box to the centre of the next (one row = the box plus
+// the gap below it). Labels sit right of their box on the card's color, so a line never crosses text.
+.path {
+  --shift: min(22cqi, 8rem);
+  --pitch: calc(var(--box) + var(--space-4));
+  container-type: inline-size;
+}
+
 .stop {
+  --x: 0rem;
   position: relative;
   padding-block-end: var(--space-4);
+  padding-inline-start: var(--x);
+
+  &:nth-child(even) {
+    --x: var(--shift);
+  }
 
   &:not(:last-child)::before {
     content: '';
     position: absolute;
     z-index: -1;
-    inset-block: calc(var(--box) / 2) calc(var(--box) / -2);
-    inset-inline-start: calc(var(--box) / 2 - 2px);
-    border-inline-start: 4px dotted var(--line-dotted);
+    inset-block-start: calc(var(--box) / 2 - 2px);
+    inset-inline-start: calc(var(--x) + var(--box) / 2);
+    inline-size: hypot(var(--shift), var(--pitch));
+    border-block-start: 4px dotted var(--line-dotted);
+    transform-origin: 0 50%;
+    transform: rotate(atan2(var(--pitch), var(--shift)));
+  }
+
+  &:nth-child(even):not(:last-child)::before {
+    transform: rotate(atan2(var(--pitch), calc(-1 * var(--shift))));
   }
 
   &.walked::before {
-    inset-inline-start: calc(var(--box) / 2 - 3px);
-    border-inline-start: 6px solid var(--line-walked);
+    inset-block-start: calc(var(--box) / 2 - 3px);
+    border-block-start: 6px solid var(--line-walked);
   }
 }
 
 .node {
   display: grid;
-  grid-template-columns: var(--box) 1fr;
+  grid-template-columns: var(--box) minmax(0, 1fr);
   align-items: start; // the box stays at the top, so the line math holds when words wrap
-  gap: var(--space-4);
+  gap: var(--space-3);
   border-radius: var(--radius-nav-item);
   color: var(--color-text);
   text-decoration: none;
@@ -82,26 +103,39 @@ a.node {
 .text {
   display: grid;
   align-content: center;
-  gap: 0.1rem;
+  justify-items: start;
+  gap: var(--space-1);
   min-block-size: var(--box);
 }
 
 .title {
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-chip);
+  background: var(--color-bg-raised);
   font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
 }
 
-.topic {
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
-  font-weight: var(--font-weight-bold);
+// "You are here" under the current lesson (mockups 39, 40).
+.here {
+  padding: 0.1rem var(--space-2);
+  border: var(--border-width) solid var(--color-accent);
+  border-radius: 999px;
+  background: var(--color-bg-raised);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-heavy);
 }
 
-[data-state='current'] .title,
-[data-state='current'] .topic {
+[data-state='current'] .title {
   color: var(--here);
+}
+
+// Phone and tablet: the tooltip starts at the box's left edge (centred, it could leave the card).
+.shape jic-tooltip {
+  inset-inline-start: 0;
+  transform: none;
 }
 
 // Phone and tablet: Dot peeks over the corner of the current box (it stays next to the
@@ -109,7 +143,7 @@ a.node {
 .guide {
   position: absolute;
   inset-block-start: -0.75rem;
-  inset-inline-start: calc(var(--box) - 2rem);
+  inset-inline-start: calc(var(--x) + var(--box) - 2rem);
   display: flex;
   align-items: center;
   pointer-events: none;
@@ -140,6 +174,15 @@ a.node {
     &:not(:last-child)::before {
       content: none;
     }
+  }
+
+  .shape jic-tooltip {
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+  }
+
+  .text {
+    justify-items: center;
   }
 
   .node {

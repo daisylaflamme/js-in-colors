@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -12,7 +13,8 @@ import {
   untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { CourseStore, LessonStore } from '@jic/data-access';
+import { Store } from '@ngrx/store';
+import { CourseStore, LessonStore, selectReadAloud } from '@jic/data-access';
 import {
   LibraryContentComponent,
   provideDefaultSceneTypes,
@@ -33,6 +35,7 @@ import {
   TipCardComponent,
 } from '@jic/ui';
 import { DotCharacterComponent } from '@jic/visuals';
+import { PassArea } from '../shell/pass-area';
 import { ShellState } from '../shell/shell-state';
 import { SpeechService } from '../shell/speech.service';
 
@@ -56,6 +59,7 @@ import { SpeechService } from '../shell/speech.service';
     LibraryContentComponent,
     LibraryPanelComponent,
     MenuButtonComponent,
+    PassArea,
     SceneHostComponent,
     SceneNavComponent,
     StageComponent,
@@ -72,6 +76,8 @@ export class LessonPage {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  /** The "Read to me" setting: each scene is read aloud when it appears. */
+  private readonly readAloud = inject(Store).selectSignal(selectReadAloud);
 
   /** From the route (withComponentInputBinding). The guard guarantees it is in the course. */
   readonly lessonId = input.required<string>();
@@ -134,6 +140,29 @@ export class LessonPage {
         void this.store.load(id);
       });
     });
+
+    // "Read to me" setting: read each scene once when it appears (the first with the title and
+    // lead). Turning it on reads the scene on screen; leaving the page stops the voice.
+    let spokenKey = '';
+    effect(() => {
+      const lesson = this.lesson();
+      const scene = this.store.scene();
+      const on = this.readAloud() && this.speech.available;
+      if (!on || !lesson || !scene || this.store.done()) {
+        if (!on) spokenKey = '';
+        return;
+      }
+      const number = this.store.sceneNumber();
+      const key = `${lesson.id}:${number}`;
+      if (key === spokenKey) return;
+      spokenKey = key;
+      untracked(() => {
+        const words =
+          number === 1 ? [lesson.title, lesson.lead, this.sceneWords(scene)] : [this.sceneWords(scene)];
+        this.speech.speak(words.filter(Boolean).join(' '));
+      });
+    });
+    inject(DestroyRef).onDestroy(() => this.speech.stop());
   }
 
   protected onAction(action: SceneAction): void {
@@ -191,6 +220,18 @@ export class LessonPage {
 
   protected readLibrary(text: string): void {
     this.speech.toggle(text);
+  }
+
+  /** What the scene says when it opens: Dot's words, the prompt, or the question. */
+  private sceneWords(scene: Scene): string {
+    switch (scene.type) {
+      case 'watch':
+        return scene.bubble;
+      case 'interact':
+        return [this.store.pickedChoice()?.bubble, scene.prompt].filter(Boolean).join(' ');
+      case 'quiz':
+        return scene.question;
+    }
   }
 
   private spoken(scene: Scene): string {

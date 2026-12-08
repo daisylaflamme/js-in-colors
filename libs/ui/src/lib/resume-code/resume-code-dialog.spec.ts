@@ -22,15 +22,17 @@ describe('ResumeCodeDialogComponent', () => {
     const dialog = el.querySelector('dialog') as HTMLDialogElement;
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
-      'Use your resume code',
+      'Type your pass code',
     );
-    expect(el.querySelector(`label[for="${field.id}"]`)?.textContent).toBe('Your resume code');
+    expect(el.querySelector(`label[for="${field.id}"]`)?.textContent).toBe('Your pass code');
+    expect(field.placeholder).toBe('swift-dog-11');
     expect(document.activeElement).toBe(field);
     expect(field.getAttribute('autocomplete')).toBe('off');
     expect(field.hasAttribute('aria-invalid')).toBe(false);
     expect(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent).toContain(
-      'blue-fox-42',
+      'swift-dog-11',
     );
+    expect(el.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Use this pass');
     expect(el.textContent).toContain('brave-otter-37');
   });
 
@@ -70,5 +72,21 @@ describe('ResumeCodeDialogComponent', () => {
     el.querySelector<HTMLButtonElement>('.close')?.click();
     el.querySelector('dialog')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(closed).toHaveBeenCalledTimes(3);
+  });
+
+  it('says welcome with the avatar once the pass is back, and moves focus to its button', async () => {
+    const { fixture, el, closed } = await setup();
+    fixture.componentRef.setInput('welcomeCode', 'swift-dog-11');
+    await fixture.whenStable();
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.querySelector('jic-avatar')).not.toBeNull();
+    const dialog = el.querySelector('dialog') as HTMLDialogElement;
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')?.textContent?.trim()).toBe(
+      'Welcome back, swift-dog-11!',
+    );
+    const done = el.querySelector<HTMLButtonElement>('.welcome .go');
+    expect(document.activeElement).toBe(done);
+    done?.click();
+    expect(closed).toHaveBeenCalledOnce();
   });
 });

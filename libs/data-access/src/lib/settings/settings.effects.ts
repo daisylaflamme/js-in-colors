@@ -24,6 +24,7 @@ export const persistSettings = createEffect(
         SettingsActions.calmMotionToggled,
         SettingsActions.textSizeChanged,
         SettingsActions.themeChanged,
+        SettingsActions.readAloudToggled,
       ),
       withLatestFrom(store.select(selectSettingsState)),
       tap(([, settings]) => storage.write(settings)),

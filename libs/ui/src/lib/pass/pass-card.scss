@@ -1,0 +1,63 @@
+@use 'tools' as *;
+
+// The accent card. Text is --color-accent-ink on the accent fill in every theme (never white on yellow).
+:host {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-accent);
+  box-shadow: var(--shadow-press);
+  color: var(--color-accent-ink);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-heavy);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.shapes {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.words {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.code {
+  font-family: var(--font-code);
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.code.pending {
+  font-family: var(--font-body);
+  font-size: 1.25rem;
+}
+
+.count {
+  font-weight: var(--font-weight-heavy);
+}

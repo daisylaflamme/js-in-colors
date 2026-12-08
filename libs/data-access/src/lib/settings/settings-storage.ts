@@ -26,11 +26,12 @@ export const SETTINGS_STORAGE = new InjectionToken<SettingsStorage>('SettingsSto
 /** Anything readable becomes valid settings; unknown or broken values fall back to the defaults. */
 export function parseSettings(data: unknown): SettingsState {
   if (typeof data !== 'object' || data === null) return initialSettings;
-  const { calmMotion, textSize, theme } = data as Partial<Record<keyof SettingsState, unknown>>;
+  const { calmMotion, textSize, theme, readAloud } = data as Partial<Record<keyof SettingsState, unknown>>;
   return {
     calmMotion: typeof calmMotion === 'boolean' ? calmMotion : initialSettings.calmMotion,
     textSize: TEXT_SIZES.includes(textSize as TextSize) ? (textSize as TextSize) : initialSettings.textSize,
     theme: THEMES.includes(theme as Theme) ? (theme as Theme) : initialSettings.theme,
+    readAloud: typeof readAloud === 'boolean' ? readAloud : initialSettings.readAloud,
   };
 }
 

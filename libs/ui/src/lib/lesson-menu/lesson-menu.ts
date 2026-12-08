@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Concept } from '@jic/shared';
 import { AppLogoComponent } from '../app-logo/app-logo';
 import { ConceptShapeComponent } from '../concept-shape/concept-shape';
 import { IconComponent } from '../icon/icon';
-import { SettingToggleComponent } from '../setting-toggle/setting-toggle';
 
 export interface LessonMenuItem {
   readonly id: string;
@@ -20,14 +19,14 @@ export interface LessonMenuItem {
 let nextId = 0;
 
 /**
- * The left lesson menu: logo, color-path progress, the lessons, and the
- * "No account needed" card (with the Theme button, so it can change during a lesson).
+ * The left lesson menu: logo, color-path progress, the lessons, and "Back to color path".
+ * The pass and settings live behind the header chip (docs/mockups/pass-and-settings.md).
  * Presentational: the shell decides where it lives (inline at lg, inside an overlay below lg).
  */
 @Component({
   selector: 'jic-lesson-menu',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, AppLogoComponent, ConceptShapeComponent, IconComponent, SettingToggleComponent],
+  imports: [RouterLink, AppLogoComponent, ConceptShapeComponent, IconComponent],
   templateUrl: './lesson-menu.html',
   styleUrl: './lesson-menu.scss',
   host: { class: 'jic-lesson-menu', '[class.compact]': 'compact()' },
@@ -35,29 +34,16 @@ let nextId = 0;
 export class LessonMenuComponent {
   readonly lessons = input.required<readonly LessonMenuItem[]>();
   readonly currentId = input<string>();
-  readonly resumeCode = input<string>();
   /** Where the logo and "Your color path" link to (Home). No link when unset. */
   readonly homeLink = input<string>();
-  /** The Theme button's current word, e.g. "Dark". No button when unset. */
-  readonly themeWord = input<string>();
   /** Shows the X button (overlay mode). */
   readonly closable = input(false);
   /** Hides subtitles to fit the phone overlay (mockup 14). */
   readonly compact = input(false);
 
   readonly closeRequested = output<void>();
-  /** The Theme button was pressed: the owner picks the next theme. */
-  readonly themeCycled = output<void>();
   /** Emits after a lesson link is activated, so an overlay can close itself. */
   readonly lessonChosen = output<string>();
-
-  /** Set after the child presses Theme, so the new theme is announced (never on first render). */
-  protected readonly themePressed = signal(false);
-
-  protected cycleTheme(): void {
-    this.themePressed.set(true);
-    this.themeCycled.emit();
-  }
 
   protected readonly progressLabelId = `jic-color-path-${nextId++}`;
   protected readonly finishedCount = computed(() => this.lessons().filter((l) => l.finished).length);

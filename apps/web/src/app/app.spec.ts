@@ -33,7 +33,7 @@ describe('App shell', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Your color path · JavaScript in Colors');
   });
 
-  it('shows saved progress and the resume code in the lesson menu, with links home', async () => {
+  it('shows saved progress in the lesson menu and the pass code on the lesson chip, with links home', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: true,
       media: query,
@@ -44,7 +44,8 @@ describe('App shell', () => {
     const { el } = await setup('/lesson/output', saved);
     vi.unstubAllGlobals();
     expect(el.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('1');
-    expect(el.querySelector('jic-lesson-menu .code')?.textContent).toBe('brave-otter-37');
+    expect(el.querySelector('button[jic-pass-chip] .code')?.textContent).toBe('brave-otter-37');
+    expect(el.querySelector('jic-lesson-menu a.back-home')?.getAttribute('href')).toBe('/');
     expect(el.querySelector('jic-lesson-menu .home-link')?.getAttribute('href')).toBe('/');
     expect(el.querySelector('jic-lesson-menu jic-app-logo a')?.getAttribute('href')).toBe('/');
   });

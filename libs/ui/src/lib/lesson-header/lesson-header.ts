@@ -4,7 +4,7 @@ import { AppLogoComponent } from '../app-logo/app-logo';
 
 /**
  * Top bar (hamburger slot, logo, "Lesson 3 of 10") + the lesson title and one-sentence lead.
- * Project the hamburger with the `jicHeaderStart` attribute.
+ * Project the hamburger with the `jicHeaderStart` attribute and the pass chip with `jicHeaderEnd`.
  */
 @Component({
   selector: 'jic-lesson-header',

@@ -4,8 +4,7 @@ import { type ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { LessonMenuComponent, type LessonMenuItem, OverlayPanelComponent } from '@jic/ui';
-import { Store } from '@ngrx/store';
-import { CourseStore, nextTheme, selectTheme, SettingsActions, THEME_WORDS } from '@jic/data-access';
+import { CourseStore } from '@jic/data-access';
 import type { ShellRouteData } from './app.routes';
 import { ShellState } from './shell/shell-state';
 
@@ -34,10 +33,6 @@ export class App {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   protected readonly course = inject(CourseStore);
-  private readonly store = inject(Store);
-  private readonly theme = this.store.selectSignal(selectTheme);
-  /** The menu's Theme button (in the "Your progress" card). */
-  protected readonly themeWord = computed(() => THEME_WORDS[this.theme()]);
 
   /** The menu, from content/course.yaml, with progress saved on this device. */
   protected readonly menuItems = computed<readonly LessonMenuItem[]>(() => {
@@ -77,10 +72,6 @@ export class App {
       this.navigation();
       untracked(() => this.shell.closeOverlayMenu());
     });
-  }
-
-  protected cycleTheme(): void {
-    this.store.dispatch(SettingsActions.themeChanged({ theme: nextTheme(this.theme()) }));
   }
 
   /** With <base href="/">, a bare #main link would leave the page. Move focus instead. */
