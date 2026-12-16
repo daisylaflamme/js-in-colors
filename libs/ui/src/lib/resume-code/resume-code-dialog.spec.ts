@@ -22,7 +22,7 @@ describe('ResumeCodeDialogComponent', () => {
     const dialog = el.querySelector('dialog') as HTMLDialogElement;
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
-      'Type your pass code',
+      'Log in with your pass',
     );
     expect(el.querySelector(`label[for="${field.id}"]`)?.textContent).toBe('Your pass code');
     expect(field.placeholder).toBe('swift-dog-11');
@@ -32,7 +32,7 @@ describe('ResumeCodeDialogComponent', () => {
     expect(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent).toContain(
       'swift-dog-11',
     );
-    expect(el.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Use this pass');
+    expect(el.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Log in');
     expect(el.textContent).toContain('brave-otter-37');
   });
 

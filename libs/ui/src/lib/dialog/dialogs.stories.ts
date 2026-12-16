@@ -88,15 +88,16 @@ export const MenuOverlay: StoryObj = {
 };
 
 /**
- * "Use your resume code" (ADR 0018), on Home where the progress server runs. Pick a status to
- * see each message; the form itself only sends what was typed.
+ * "Log in with your pass" (ADR 0018, 0021): "I have a pass" and "Use a different pass". Pick a
+ * status to see each message (`elsewhere`: the demo build, where a pass stays on its device);
+ * the form itself only sends what was typed.
  */
 export const ResumeCode: StoryObj<{ status: ResumeCodeStatus; currentCode: string; welcomeCode: string }> = {
   args: { status: 'idle', currentCode: 'brave-otter-37', welcomeCode: '' },
   argTypes: {
     status: {
       control: 'select',
-      options: ['idle', 'busy', 'invalid', 'not-found', 'resting', 'offline'],
+      options: ['idle', 'busy', 'invalid', 'not-found', 'elsewhere', 'resting', 'offline'],
     },
     currentCode: { control: 'text' },
     welcomeCode: { control: 'text', description: 'Set: the "Welcome back" step after a pass came back' },

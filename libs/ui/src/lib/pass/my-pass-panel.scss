@@ -7,6 +7,7 @@
 
 .title {
   margin: 0;
+  outline: none;
   font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
   line-height: var(--line-height-tight);
 }
@@ -51,6 +52,71 @@
   color: var(--color-accent-ink);
   font-size: 1.125rem;
   font-weight: var(--font-weight-heavy);
+
+  &[aria-disabled='true'] {
+    cursor: progress;
+  }
+}
+
+.secondary {
+  @include button-reset;
+  @include focus-ring;
+  justify-self: center;
+  min-block-size: var(--size-control);
+  padding: var(--space-2) var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-button);
+  background: var(--color-bg-raised);
+  color: var(--color-text);
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-heavy);
+}
+
+.lead,
+.keep {
+  margin: 0;
+}
+
+.keep {
+  font-weight: var(--font-weight-heavy);
+}
+
+// What a pass is, in short lines (ADR 0021).
+.explain {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6);
+  border: var(--border-width) solid var(--color-string-text);
+  border-radius: var(--radius-card);
+  background: var(--color-string-tint);
+  color: var(--color-string-text);
+  font-weight: var(--font-weight-bold);
+
+  .code {
+    font-weight: var(--font-weight-heavy);
+  }
+}
+
+.problem {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--color-html-text);
+  font-weight: var(--font-weight-bold);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.choices,
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
 }
 
 .caption,

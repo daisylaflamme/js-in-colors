@@ -8,7 +8,7 @@ import { AvatarComponent } from './avatar';
  * sm up, avatar only on phones (the code stays in the name for screen readers).
  * Use on a native button: <button type="button" jic-pass-chip [code]="..." [expanded]="...">.
  *
- * With no code (prerendered, or before the server issues one) it says "My pass". Only text
+ * With no code (a guest, ADR 0021, and the prerendered page) it says "My pass". Only text
  * changes, never the structure, so the prerendered chip hydrates whatever the code turns out to be.
  */
 @Component({
