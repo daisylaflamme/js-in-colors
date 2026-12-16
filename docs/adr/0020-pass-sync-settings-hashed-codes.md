@@ -1,6 +1,6 @@
 # 0020. Pass sync: settings, an avatar id, and hashed codes
 
-- Status: Accepted
+- Status: Accepted (amended by [0021](0021-pass-on-demand.md): a code comes only from "Save my progress", and settings are sent only for a pass the server issued)
 - Date: 2026-12-08
 - Amends: [0018](0018-resume-code-sync.md) (what is stored, how codes are kept, clean-up, guessing), [0008](0008-local-progress-and-settings.md) (settings stay on the device), [0019](0019-host-the-api-on-fly.md) (deploys by hand)
 
