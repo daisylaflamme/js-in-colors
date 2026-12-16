@@ -38,6 +38,8 @@ export const PASS_SAVE_MESSAGES: Record<Exclude<PassSaveProblem, ''>, string> = 
  * Presentational: the owner makes the pass, draws the picture and runs log in and log out.
  * Focus moves to each new step, and problems are announced.
  */
+let nextId = 0;
+
 @Component({
   selector: 'jic-my-pass-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,6 +76,9 @@ export class MyPassPanelComponent {
   protected readonly saveMessages = PASS_SAVE_MESSAGES;
 
   /** The element that gets focus when the step changes (not when the tab first opens). */
+  private readonly id = nextId++;
+  protected readonly logoutTitleId = `jic-logout-title-${this.id}`;
+  protected readonly logoutLeadId = `jic-logout-lead-${this.id}`;
   private readonly focusTarget = viewChild<ElementRef<HTMLElement>>('focusTarget');
 
   constructor() {

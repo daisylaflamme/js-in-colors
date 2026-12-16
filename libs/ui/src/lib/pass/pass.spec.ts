@@ -136,6 +136,12 @@ describe('MyPassPanelComponent', () => {
       'Your progress stays saved on this device. To come back, log in with your code: swift-dog-11.',
     );
     expect(document.activeElement?.textContent?.trim()).toBe('Stay logged in');
+    // The focused button's group carries the question and the code, for screen readers.
+    const group = el.querySelector('.choices[role="group"]');
+    expect(el.querySelector(`#${group?.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe(
+      'Log out of swift-dog-11?',
+    );
+    expect(el.querySelector(`#${group?.getAttribute('aria-describedby')}`)).toBe(el.querySelector('.lead'));
     el.querySelector<HTMLButtonElement>('.secondary')?.click();
     el.querySelector<HTMLButtonElement>('.primary')?.click();
     expect(cancelled).toHaveBeenCalledOnce();
