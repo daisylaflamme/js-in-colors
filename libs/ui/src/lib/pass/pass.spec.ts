@@ -28,7 +28,9 @@ describe('PassChipComponent', () => {
 });
 
 describe('MyPassPanelComponent', () => {
-  it('shows the pass, where it is saved, and one picture button; no Share, Print or Copy', async () => {
+  const buttonsOf = (el: HTMLElement) => [...el.querySelectorAll('button')].map((b) => b.textContent?.trim());
+
+  it('logged in: the pass, where it is saved, the picture, a different pass and Log out; no Share, Print or Copy', async () => {
     const { el, text } = await render(MyPassPanelComponent, {
       code: 'swift-dog-11',
       finished: 4,
@@ -41,8 +43,7 @@ describe('MyPassPanelComponent', () => {
     expect(text('.info')).toBe(
       'Your progress is saved under this pass. Use this code on any device to keep going.',
     );
-    const buttons = [...el.querySelectorAll('button')].map((b) => b.textContent?.trim());
-    expect(buttons).toEqual(['Download my pass picture', 'Not you? Use a different pass']);
+    expect(buttonsOf(el)).toEqual(['Download my pass picture', 'Not you? Use a different pass', 'Log out']);
     expect(text('.caption')).toBe('Saves a picture in your Downloads folder');
   });
 
@@ -58,7 +59,87 @@ describe('MyPassPanelComponent', () => {
     expect(restore).toHaveBeenCalledOnce();
     fixture.componentRef.setInput('pictureState', 'saved');
     await fixture.whenStable();
-    expect(text('[role="status"]')).toBe('Your pass picture is saved.');
+    expect(text('.download [role="status"]')).toBe('Your pass picture is saved.');
+  });
+
+  it('a guest: not saved yet, "Save my progress" and "I have a pass", and says why saving failed', async () => {
+    const { fixture, el, text } = await render(MyPassPanelComponent, {
+      mode: 'guest',
+      finished: 2,
+      total: 10,
+    });
+    expect(text('h2')).toBe('You are exploring as a guest');
+    expect(text('jic-pass-card .code')).toBe('Not saved yet');
+    expect(text('.lead')).toContain('only on this device');
+    expect(buttonsOf(el)).toEqual(['Save my progress', 'I have a pass']);
+    const save = vi.fn();
+    const restore = vi.fn();
+    fixture.componentInstance.saveRequested.subscribe(save);
+    fixture.componentInstance.restoreRequested.subscribe(restore);
+    el.querySelector<HTMLButtonElement>('.primary')?.click();
+    el.querySelector<HTMLButtonElement>('.different')?.click();
+    expect(save).toHaveBeenCalledOnce();
+    expect(restore).toHaveBeenCalledOnce();
+
+    fixture.componentRef.setInput('saving', true);
+    await fixture.whenStable();
+    const button = el.querySelector<HTMLButtonElement>('.primary');
+    expect(button?.textContent?.trim()).toBe('Making your pass…');
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
+    button?.click();
+    expect(save).toHaveBeenCalledOnce();
+
+    fixture.componentRef.setInput('saving', false);
+    fixture.componentRef.setInput('saveProblem', 'offline');
+    await fixture.whenStable();
+    expect(text('[role="alert"]')).toBe('We could not save your progress right now. Try again later.');
+  });
+
+  it('a new pass: says what the code is and how to keep it, with focus on the heading', async () => {
+    const { fixture, el, text } = await render(MyPassPanelComponent, { mode: 'guest' });
+    fixture.componentRef.setInput('mode', 'new');
+    fixture.componentRef.setInput('code', 'swift-dog-11');
+    await fixture.whenStable();
+    expect(text('h2')).toBe('This is your pass!');
+    expect(document.activeElement).toBe(el.querySelector('h2'));
+    const lines = [...el.querySelectorAll('.explain li')].map((li) =>
+      li.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toEqual([
+      'swift-dog-11 is your pass code. It is your username and password in one.',
+      'Your finished lessons and your settings are saved in your pass.',
+      'It has no name and nothing about you. This device remembers it for you.',
+      'On another device, tap “I have a pass” and type your code.',
+    ]);
+    expect(text('.keep')).toBe('Keep it safe: download the picture, or take a screenshot.');
+    expect(buttonsOf(el)).toEqual(['Download my pass picture', 'Done']);
+    const done = vi.fn();
+    fixture.componentInstance.doneRequested.subscribe(done);
+    el.querySelector<HTMLButtonElement>('.secondary')?.click();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it('asks before logging out, with focus on "Stay logged in"', async () => {
+    const { fixture, el, text } = await render(MyPassPanelComponent, { code: 'swift-dog-11' });
+    const asked = vi.fn();
+    const confirmed = vi.fn();
+    const cancelled = vi.fn();
+    fixture.componentInstance.logoutRequested.subscribe(asked);
+    fixture.componentInstance.logoutConfirmed.subscribe(confirmed);
+    fixture.componentInstance.logoutCancelled.subscribe(cancelled);
+    el.querySelector<HTMLButtonElement>('.logout')?.click();
+    expect(asked).toHaveBeenCalledOnce();
+    fixture.componentRef.setInput('mode', 'confirm-logout');
+    await fixture.whenStable();
+    expect(text('h2')).toBe('Log out of swift-dog-11?');
+    expect(text('.lead')).toBe(
+      'Your progress stays saved on this device. To come back, log in with your code: swift-dog-11.',
+    );
+    expect(document.activeElement?.textContent?.trim()).toBe('Stay logged in');
+    el.querySelector<HTMLButtonElement>('.secondary')?.click();
+    el.querySelector<HTMLButtonElement>('.primary')?.click();
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(confirmed).toHaveBeenCalledOnce();
   });
 });
 

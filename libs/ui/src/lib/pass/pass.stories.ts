@@ -1,6 +1,6 @@
 import { type Meta, type StoryObj } from '@storybook/angular';
 import { TooltipComponent } from '../tooltip/tooltip';
-import { MyPassPanelComponent } from './my-pass-panel';
+import { type MyPassMode, MyPassPanelComponent, type PassSaveProblem } from './my-pass-panel';
 import { PassCardComponent } from './pass-card';
 import { PassChipComponent } from './pass-chip';
 import { PassFlyoutComponent, type PassFlyoutTab } from './pass-flyout';
@@ -33,7 +33,7 @@ export const ChipPhone: StoryObj<ChipArgs> = { ...Chip, globals: { viewport: { v
 type CardArgs = { code: string; pendingText: string; finished: number; total: number };
 
 export const PassCard: StoryObj<CardArgs> = {
-  args: { code: 'swift-dog-11', pendingText: 'Comes after your first lesson', finished: 4, total: 10 },
+  args: { code: 'swift-dog-11', pendingText: 'Not saved yet', finished: 4, total: 10 },
   argTypes: { finished: { control: { type: 'range', min: 0, max: 10 } } },
   render: (args) => ({
     props: args,
@@ -42,20 +42,50 @@ export const PassCard: StoryObj<CardArgs> = {
   }),
 };
 
-type MyPassArgs = CardArgs & {
+type MyPassArgs = Omit<CardArgs, 'pendingText'> & {
+  mode: MyPassMode;
   synced: boolean;
   pictureState: 'idle' | 'saved' | 'failed';
+  saving: boolean;
+  saveProblem: PassSaveProblem;
+  notice: string;
   downloadRequested?: () => void;
   restoreRequested?: () => void;
+  saveRequested?: () => void;
+  doneRequested?: () => void;
+  logoutRequested?: () => void;
+  logoutConfirmed?: () => void;
+  logoutCancelled?: () => void;
 };
 
-/** The My Pass tab (mockups 33, 35, 37). Without sync, progress is saved on this device only. */
+/**
+ * The My Pass tab (mockups 33, 35, 37; ADR 0021), a pretend account: `guest` (Save my progress /
+ * I have a pass), `new` (the pass just made, explained), `signed-in`, and `confirm-logout`.
+ * Without sync, progress is saved on this device only.
+ */
 export const MyPassTab: StoryObj<MyPassArgs> = {
-  args: { ...PassCard.args, synced: true, pictureState: 'idle' } as MyPassArgs,
+  args: {
+    mode: 'signed-in',
+    code: 'swift-dog-11',
+    finished: 4,
+    total: 10,
+    synced: true,
+    pictureState: 'idle',
+    saving: false,
+    saveProblem: '',
+    notice: '',
+  },
   argTypes: {
+    mode: { control: 'inline-radio', options: ['guest', 'new', 'signed-in', 'confirm-logout'] },
     pictureState: { control: 'inline-radio', options: ['idle', 'saved', 'failed'] },
+    saveProblem: { control: 'inline-radio', options: ['', 'resting', 'offline'] },
     downloadRequested: { action: 'downloadRequested' },
     restoreRequested: { action: 'restoreRequested' },
+    saveRequested: { action: 'saveRequested' },
+    doneRequested: { action: 'doneRequested' },
+    logoutRequested: { action: 'logoutRequested' },
+    logoutConfirmed: { action: 'logoutConfirmed' },
+    logoutCancelled: { action: 'logoutCancelled' },
   },
   render: (args) => ({
     props: args,
@@ -63,12 +93,28 @@ export const MyPassTab: StoryObj<MyPassArgs> = {
     template: `
       <div style="max-inline-size: 26rem">
         <jic-my-pass-panel
-          [code]="code" [pendingText]="pendingText" [finished]="finished" [total]="total"
-          [synced]="synced" [pictureState]="pictureState"
+          [mode]="mode" [code]="code" [finished]="finished" [total]="total"
+          [synced]="synced" [pictureState]="pictureState" [saving]="saving"
+          [saveProblem]="saveProblem" [notice]="notice"
           (downloadRequested)="downloadRequested()" (restoreRequested)="restoreRequested()"
+          (saveRequested)="saveRequested()" (doneRequested)="doneRequested()"
+          (logoutRequested)="logoutRequested()" (logoutConfirmed)="logoutConfirmed()"
+          (logoutCancelled)="logoutCancelled()"
         />
       </div>`,
   }),
+};
+
+/** A guest: progress only on this device, "Save my progress" and "I have a pass". */
+export const MyPassGuest: StoryObj<MyPassArgs> = {
+  ...MyPassTab,
+  args: { ...MyPassTab.args, mode: 'guest', code: '' } as MyPassArgs,
+};
+
+/** Right after "Save my progress": the new pass and what it is. */
+export const MyPassNew: StoryObj<MyPassArgs> = {
+  ...MyPassTab,
+  args: { ...MyPassTab.args, mode: 'new' } as MyPassArgs,
 };
 
 type SettingsArgs = {

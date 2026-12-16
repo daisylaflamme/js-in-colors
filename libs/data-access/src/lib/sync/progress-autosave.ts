@@ -39,20 +39,25 @@ export const SYNC_RETRY_MS = 2_000;
 
 export type { SyncState };
 
+/** What "Save my progress" gave: a new pass, or why there is none yet. */
+export type CreatePassResult = 'created' | 'resting' | 'offline';
+
 /** What decides whether there is something new to send. */
 type Snapshot = SyncedProgress & { readonly resumeCode: string };
 const keyOf = (s: Snapshot) =>
   JSON.stringify([s.resumeCode, s.finishedIds, s.lastLessonId, s.settings ?? null]);
 
 /**
- * Autosave of progress to the progress server (ADR 0018, 0020). Started by provideProgressSync(),
- * so builds without sync never ship it. Saves after changes settle (lessons, or a setting the
- * child changed), only once the child has opened or finished a lesson, and retries a failed save
- * a few times with growing waits. A save that still failed is tried again when the device comes
- * back online (the progress waits in memory and on the device until then).
+ * Autosave of progress to the progress server (ADR 0018, 0020, 0021). Started by
+ * provideProgressSync(), so builds without sync never ship it. Saves after changes settle
+ * (lessons, or a setting the child changed), only while the child is logged in to a pass, and
+ * retries a failed save a few times with growing waits. A save that still failed is tried again
+ * when the device comes back online (the progress waits in memory and on the device until then).
  *
- * Only the server issues codes: the first save asks for one (`claim`) and the device switches to
- * it. If the server has forgotten a code (a year unused), the next save claims a new one.
+ * Only the server issues codes, and only when the child asks: "Save my progress" calls
+ * `createPass()`, which claims one and switches the device to it. A guest is never sent. If the
+ * server has forgotten a code (a year unused), the device becomes a guest again, keeping its
+ * progress, and the child can save it to a new pass.
  */
 @Injectable({ providedIn: 'root' })
 export class ProgressAutosave {
@@ -91,8 +96,8 @@ export class ProgressAutosave {
           this.claimedKey = '';
           return !adopted;
         }),
-        // Nothing done yet: nothing worth keeping on a server.
-        filter(({ snapshot: s }) => s.finishedIds.length > 0 || s.lastLessonId !== null),
+        // A guest is never sent: only a pass the server issued is saved to (ADR 0021).
+        filter(() => this.course.codeOnServer()),
         debounceTime(SYNC_DEBOUNCE_MS),
         // Back online after a failed save: send what is there now.
         (saves) => merge(saves, this.backOnline()),
@@ -108,7 +113,7 @@ export class ProgressAutosave {
                   ? throwError(() => error)
                   : timer(SYNC_RETRY_MS * 2 ** (attempt - 1)),
             }),
-            map(() => 'saved' as const),
+            map((saved) => (saved ? ('saved' as const) : ('off' as const))),
             catchError(() => of('offline' as const)),
           ),
         ),
@@ -155,23 +160,45 @@ export class ProgressAutosave {
     };
   }
 
-  /** Sends the current progress: added to the code the server issued, or with a claim for one. */
-  private async push(sync: ProgressSync): Promise<void> {
-    const progress = this.progress();
-    if (this.course.codeOnServer()) {
-      try {
-        await sync.save(this.course.resumeCode(), progress);
-        return;
-      } catch (error) {
-        if (!(error instanceof SyncUnknownCodeError)) throw error;
-      }
-    }
+  /**
+   * "Save my progress": asks the server for a new pass holding this device's progress, and uses
+   * it from now on. Already logged in: nothing to do.
+   */
+  async createPass(): Promise<CreatePassResult> {
+    const sync = this.sync;
+    if (!sync) return 'offline';
+    if (this.course.codeOnServer()) return 'created';
     const asked = this.course.resumeCode();
-    const code = await sync.claim(progress);
-    // The child restored a code while this claim was on its way: keep that one. (The code just
-    // issued is left unused and forgotten after a year.)
-    if (this.course.resumeCode() !== asked) return;
+    const progress = this.progress();
+    let code: string;
+    try {
+      code = await sync.claim(progress);
+    } catch (error) {
+      return error instanceof SyncRestingError ? 'resting' : 'offline';
+    }
+    // The child logged in with a code while this claim was on its way: keep that one. (The code
+    // just issued is left unused and forgotten after a year.)
+    if (this.course.resumeCode() !== asked || this.course.codeOnServer()) return 'created';
+    // Taking on the code changes nothing on the server: autosave skips that one change.
     this.claimedKey = keyOf({ resumeCode: code, ...progress });
     this.course.adoptServerCode(code);
+    this.stateSignal.set('saved');
+    return 'created';
+  }
+
+  /**
+   * Sends the current progress to the pass the server issued. False when there was nothing to
+   * save to: logged out meanwhile, or the server forgot the code (the device is a guest again).
+   */
+  private async push(sync: ProgressSync): Promise<boolean> {
+    if (!this.course.codeOnServer()) return false;
+    try {
+      await sync.save(this.course.resumeCode(), this.progress());
+      return true;
+    } catch (error) {
+      if (!(error instanceof SyncUnknownCodeError)) throw error;
+      this.course.forgetServerCode();
+      return false;
+    }
   }
 }

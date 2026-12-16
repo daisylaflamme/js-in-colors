@@ -53,8 +53,11 @@ for (const vp of VIEWPORTS) {
         .should('contain.text', 'Start: Hello, JavaScript!')
         .and('have.attr', 'href', '/lesson/hello');
       cy.get('nav[aria-label="Lessons"]').should('not.exist'); // Home has no lesson menu
-      // No progress server in this build: no "I have a pass" (ADR 0018).
-      cy.get('button.have-pass').should('not.exist');
+      // A guest (ADR 0021): log in with a pass; nothing finished yet, so nothing to save.
+      cy.get('button.have-pass').should(($b) => {
+        expect($b).to.have.length(1);
+        expect($b.text().trim()).to.eq('I have a pass');
+      });
       cy.get('jic-concept-chip-list').should('not.exist'); // no legend row (calm Home)
       cy.get('jic-color-path li').should('have.length', 11);
       cy.get('jic-color-path [aria-current="step"]').should('contain.text', 'Hello, JavaScript!');
@@ -93,13 +96,22 @@ describe('home themes', () => {
 });
 
 describe('progress on this device', () => {
-  it('makes a resume code on the first visit and keeps it', () => {
+  it('a first visit is a guest; "Save my progress" gives a code, and it is kept', () => {
     cy.viewport(1440, 900);
     cy.visit('/');
+    resumeCode().should('have.text', 'My pass');
+    cy.window().then((win) =>
+      expect(JSON.parse(win.localStorage.getItem('jic.progress') ?? '{}').resumeCode).to.eq(''),
+    );
+    cy.get('button[jic-pass-chip]').click();
+    cy.contains('jic-my-pass-panel h2', 'You are exploring as a guest');
+    cy.contains('jic-my-pass-panel button', 'Save my progress').click();
+    cy.contains('jic-my-pass-panel h2', 'This is your pass!');
     resumeCode()
       .invoke('text')
       .should('match', CODE)
       .then((code) => {
+        cy.get('jic-pass-card .code').should('have.text', code);
         cy.reload();
         resumeCode().should('have.text', code);
         cy.window().then((win) =>
@@ -144,7 +156,7 @@ describe('progress on this device', () => {
   it('starts fresh when saved progress is broken', () => {
     cy.visit('/', { onBeforeLoad: (win) => win.localStorage.setItem('jic.progress', '{oops') });
     cy.get('h1').should('have.text', 'Hi, explorer!');
-    resumeCode().invoke('text').should('match', CODE);
+    resumeCode().should('have.text', 'My pass');
   });
 
   it('still works when the browser blocks storage', () => {
@@ -158,7 +170,7 @@ describe('progress on this device', () => {
       },
     });
     cy.get('h1').should('have.text', 'Hi, explorer!');
-    resumeCode().invoke('text').should('match', CODE);
+    resumeCode().should('have.text', 'My pass');
     openSettings();
     calmSwitch().click().should('have.attr', 'aria-checked', 'true');
     cy.focused().type('{esc}');

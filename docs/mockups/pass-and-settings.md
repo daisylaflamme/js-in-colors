@@ -5,7 +5,7 @@ Mockups 17-32 are superseded where they conflict (they show a nickname, Share, a
 
 ## Goals
 - Calm screens for kids: Home = greeting + Continue + path only.
-- The resume code is presented as an "Explorer Pass" (feels like an account, is not one).
+- The resume code is presented as an "Explorer Pass" (feels like an account, is not one). A new session is a guest; the child makes the pass with "Save my progress", logs in with "I have a pass" and can log out (ADR 0021).
 - Settings live in one place and are saved to the pass.
 
 ## Identity
@@ -20,22 +20,37 @@ Mockups 17-32 are superseded where they conflict (they show a nickname, Share, a
 - Opens ONE flyout with two tabs: My Pass and Settings. Right panel (460px) with scrim on tablet/desktop; bottom sheet on phone. Focus trap, Esc closes, aria roles.
 - Lessons: remove the bottom-left resume code + theme/contrast card. Add the chip to the lesson header. Menu footer = "Back to color path".
 
-## My Pass tab (returning user), mockups 33, 35, 37
+## My Pass tab, guest (no mockup; ADR 0021)
+1. Heading: "You are exploring as a guest".
+2. Pass card with "Not saved yet" in place of the code, and "N of 10 lessons".
+3. "Your progress is only on this device for now. Save it to get your own pass. Then you can keep going on any device."
+4. ONE primary button: "Save my progress" ("Making your pass…" while it works; a friendly alert if it fails).
+5. Small text link: "I have a pass" (log in, below).
+- Home shows "I have a pass" to every guest, and "Save my progress" (opens this tab) once a lesson is finished.
+
+## My Pass tab, new pass (no mockup; ADR 0021)
+1. Heading: "This is your pass!", then the card with the code.
+2. Green box, short lines: "<code> is your pass code. It is your username and password in one." / "Your finished lessons and your settings are saved in your pass." / "It has no name and nothing about you. This device remembers it for you." / "On another device, tap “I have a pass” and type your code."
+3. "Keep it safe: download the picture, or take a screenshot." The picture button and caption, then "Done" (goes to the logged-in tab).
+
+## My Pass tab (logged in), mockups 33, 35, 37
 1. Heading: "Welcome back, swift-dog-11!"
 2. Pass card: EXPLORER PASS label, avatar, code (large, monospace), "N of 10 lessons".
 3. Green info box with cloud-check icon: "Your progress is saved under this pass. Use this code on any device to keep going."
 4. ONE primary button: "Download my pass picture". Caption: "Saves a picture in your Downloads folder".
-5. Small text link: "Not you? Use a different pass" (restore flow, below).
-- NOT included: Share, Print, Copy code, "Choose my pass file", JSON import/export, privacy blurb.
+5. Small text links: "Not you? Use a different pass" (log in, below) and "Log out".
+- "Log out" asks first: "Log out of <code>?" "Your progress stays saved in your pass (on this device, in the demo). To come back, log in with your code: <code>." Buttons "Stay logged in" (focused) and "Log out". Then the guest tab with "You logged out."
+- NOT included: Share, Print, Copy code, "Choose my pass file", JSON import/export. The only privacy words are the short lines on the new-pass step.
 
 ### Download picture
 - Render the pass card to PNG client-side (canvas/SVG, no external libs or CDN) and trigger a normal browser download named `explorer-pass-<code>.png`. Works the same on desktop, tablet and phone (phones save to Downloads/Files; do not use Web Share).
 - The PNG shows the card only: code, avatar, lessons count. No personal data.
 
-### Different pass (restore)
-- Link opens a simple step: "Type your pass code" with `swift-dog-11` as gray example text. One input, one button "Use this pass".
+### Log in (restore)
+- Link opens a simple step: "Log in with your pass" ("Type your pass code to keep going. It is your username and password in one.") with `swift-dog-11` as gray example text. One input, one button "Log in".
 - On success show the avatar and "Welcome back, <code>!" and confirm: this replaces what is saved on this device. Pull progress and settings from the server.
-- First-time visitors also get a small "I have a pass" link on Home (not inside the flyout).
+- Guests also get a small "I have a pass" link on Home.
+- The demo build (no server) keeps a pass on its device: only the pass logged out of there logs back in.
 - Wrong code: friendly message, no hint whether the code exists. Rate-limited server-side.
 
 ## Settings tab, mockups 34, 36, 38

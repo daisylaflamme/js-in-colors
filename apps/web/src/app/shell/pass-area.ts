@@ -19,11 +19,13 @@ import {
   SettingsActions,
   SYNC_STATE,
 } from '@jic/data-access';
-import { ResumeCodeRestore } from '@jic/data-access/sync';
+import { PassAccount } from '@jic/data-access/sync';
 import { DEFAULT_AVATAR } from '@jic/shared';
 import {
+  type MyPassMode,
   MyPassPanelComponent,
   type PanelTextSize,
+  type PassSaveProblem,
   type PanelTheme,
   PassChipComponent,
   PassFlyoutComponent,
@@ -38,9 +40,10 @@ import { SpeechService } from './speech.service';
 
 /**
  * The Explorer Pass (docs/mockups/pass-and-settings.md), shared by Home and the lesson page:
- * the header chip, the flyout with My Pass and Settings, and the "different pass" step.
- * Smart: reads progress from the CourseStore and settings from the classic Store, dispatches
- * setting changes, draws the pass picture, and runs restores (ADR 0018).
+ * the header chip, the flyout with My Pass and Settings, and the log-in step. A pretend account
+ * with nothing about the child (ADR 0021): a guest saves their progress to a pass, logs in with a
+ * pass code, and logs out. Smart: reads progress from the CourseStore and settings from the
+ * classic Store, dispatches setting changes, draws the pass picture, and runs PassAccount.
  */
 @Component({
   selector: 'jic-pass-area',
@@ -76,15 +79,23 @@ import { SpeechService } from './speech.service';
       @if (flyoutOpen()) {
         @if (tab() === 'pass') {
           <jic-my-pass-panel
+            [mode]="passMode()"
             [code]="course.shownResumeCode()"
-            [pendingText]="codePending()"
             [avatarId]="avatarId"
             [finished]="course.finishedCount()"
             [total]="course.lessons().length"
             [synced]="course.syncAvailable()"
             [pictureState]="pictureState()"
+            [saving]="saving()"
+            [saveProblem]="saveProblem()"
+            [notice]="notice()"
             (downloadRequested)="downloadPicture()"
             (restoreRequested)="openRestore(chipElement())"
+            (saveRequested)="savePass()"
+            (doneRequested)="step.set(null)"
+            (logoutRequested)="step.set('confirm-logout')"
+            (logoutCancelled)="step.set(null)"
+            (logoutConfirmed)="logOut()"
           />
         } @else {
           <jic-settings-panel
@@ -103,18 +114,16 @@ import { SpeechService } from './speech.service';
       }
     </jic-pass-flyout>
 
-    @if (course.syncAvailable()) {
-      <jic-resume-code-dialog
-        [open]="restoreOpen()"
-        [returnFocusTo]="restoreTrigger()"
-        [status]="restoreStatus()"
-        [currentCode]="course.shownResumeCode()"
-        [welcomeCode]="welcomeCode()"
-        [avatarId]="avatarId"
-        (submitted)="restore($event)"
-        (closed)="closeRestore()"
-      />
-    }
+    <jic-resume-code-dialog
+      [open]="restoreOpen()"
+      [returnFocusTo]="restoreTrigger()"
+      [status]="restoreStatus()"
+      [currentCode]="course.shownResumeCode()"
+      [welcomeCode]="welcomeCode()"
+      [avatarId]="avatarId"
+      (submitted)="restore($event)"
+      (closed)="closeRestore()"
+    />
   `,
   styles: `
     :host {
@@ -127,7 +136,7 @@ export class PassArea {
   protected readonly speech = inject(SpeechService);
   private readonly store = inject(Store);
   private readonly picture = inject(PassPictureExport);
-  private readonly restorer = inject(ResumeCodeRestore);
+  private readonly account = inject(PassAccount);
   private readonly injector = inject(Injector);
 
   /** One preset picture for now; the server keeps an avatar id with the pass for later (ADR 0020). */
@@ -148,6 +157,17 @@ export class PassArea {
 
   private readonly syncState = inject(SYNC_STATE);
 
+  /** A step that is not the plain guest or logged-in view: the new pass, or "Log out?". */
+  protected readonly step = signal<Extract<MyPassMode, 'new' | 'confirm-logout'> | null>(null);
+  protected readonly passMode = computed<MyPassMode>(() => {
+    const step = this.step();
+    if (!this.course.signedIn()) return 'guest';
+    return step ?? 'signed-in';
+  });
+  protected readonly saving = signal(false);
+  protected readonly saveProblem = signal<PassSaveProblem>('');
+  protected readonly notice = signal('');
+
   /** Where the settings are kept, following autosave (ADR 0020). */
   protected readonly savedText = computed(() => {
     if (!this.course.syncAvailable() || !this.course.shownResumeCode()) return 'Saved on this device';
@@ -161,13 +181,6 @@ export class PassArea {
     }
   });
 
-  /** Where the server issues codes and this device has none from it yet: when one comes. */
-  protected readonly codePending = computed(() => {
-    if (this.course.shownResumeCode()) return '';
-    if (!this.course.resumeCode()) return '';
-    return this.course.isNewVisitor() ? 'Comes after your first lesson' : 'Not saved online yet';
-  });
-
   /** "Use a different pass" and "I have a pass": the dialog, how the last try went, and the welcome. */
   protected readonly restoreOpen = signal(false);
   protected readonly restoreStatus = signal<ResumeCodeStatus>('idle');
@@ -176,13 +189,40 @@ export class PassArea {
   /** Counts tries, so a slow answer to an earlier one (the dialog was closed meanwhile) is ignored. */
   private restoreTry = 0;
 
-  protected openFlyout(): void {
+  /** Opens the flyout on the My Pass tab (the chip, and Home's "Save my progress"). */
+  openFlyout(): void {
     this.pictureState.set('idle');
+    this.saveProblem.set('');
+    this.notice.set('');
+    this.step.set(null);
     this.tab.set('pass');
     this.flyoutOpen.set(true);
   }
 
-  /** Opens the "Type your pass code" step. Focus goes back to `trigger` when it closes. */
+  /** "Save my progress": makes the pass, then shows it with what it is and how to keep it. */
+  protected async savePass(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.saveProblem.set('');
+    this.notice.set('');
+    const result = await this.account.create();
+    this.saving.set(false);
+    if (result === 'created') {
+      this.pictureState.set('idle');
+      this.step.set('new');
+    } else {
+      this.saveProblem.set(result);
+    }
+  }
+
+  protected logOut(): void {
+    this.account.logOut();
+    this.step.set(null);
+    this.pictureState.set('idle');
+    this.notice.set('You logged out.');
+  }
+
+  /** Opens the "Log in with your pass" step. Focus goes back to `trigger` when it closes. */
   openRestore(trigger: HTMLElement | null): void {
     this.restoreTry++;
     this.restoreStatus.set('idle');
@@ -206,7 +246,7 @@ export class PassArea {
   protected async restore(text: string): Promise<void> {
     const thisTry = ++this.restoreTry;
     this.restoreStatus.set('busy');
-    const result = await this.restorer.restore(text);
+    const result = await this.account.logIn(text);
     if (thisTry !== this.restoreTry) return;
     if (result === 'restored') {
       this.restoreStatus.set('idle');

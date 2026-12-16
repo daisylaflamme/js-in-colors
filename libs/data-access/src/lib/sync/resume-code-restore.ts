@@ -5,11 +5,14 @@ import { CourseStore } from '../course.store';
 import { PROGRESS_SYNC } from '../progress/progress-sync';
 import { SettingsActions } from '../settings/settings.feature';
 
-/** What "use my resume code" gave. Only `restored` changed anything. */
-export type RestoreResult = 'restored' | 'invalid' | 'not-found' | 'resting' | 'offline';
+/**
+ * What "use my resume code" gave. Only `restored` changed anything. `elsewhere`: a build without
+ * sync, where only the pass logged out of on this device can come back (ADR 0021).
+ */
+export type RestoreResult = 'restored' | 'invalid' | 'not-found' | 'elsewhere' | 'resting' | 'offline';
 
 /**
- * "Use a different pass" (ADR 0018, 0020): brings back the progress saved under a code the child
+ * Log in with a pass: "I have a pass" and "Use a different pass" (ADR 0018, 0020, 0021): brings back the progress saved under a code the child
  * typed, and keeps this device's too (every finished lesson from both, the server's last lesson).
  * The pass's settings, if it has some, win over this device's. This device then uses that code;
  * autosave sends the combined progress back.
@@ -24,7 +27,7 @@ export class ResumeCodeRestore {
   async restore(input: string): Promise<RestoreResult> {
     const code = normalizeResumeCode(input);
     if (!code) return 'invalid';
-    if (!this.sync) return 'offline';
+    if (!this.sync) return this.course.restoreParkedPass(code) ? 'restored' : 'elsewhere';
     const result = await this.sync.load(code);
     if (result.kind !== 'found') return result.kind;
     const merged = mergeSyncedProgress(

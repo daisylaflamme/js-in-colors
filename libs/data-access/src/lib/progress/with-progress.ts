@@ -11,17 +11,22 @@ import {
   withState,
 } from '@ngrx/signals';
 import { createResumeCode, type CourseLesson } from '@jic/shared';
-import { parseProgress, PROGRESS_STORAGE, type SavedProgress } from './progress-storage';
+import { type ParkedPass, parseProgress, PROGRESS_STORAGE, type SavedProgress } from './progress-storage';
 import { PROGRESS_SYNC } from './progress-sync';
 
 export interface ProgressState {
-  /** Shown on Home and in the menu. Where the progress server runs, it brings progress back (ADR 0018). */
+  /**
+   * The child's pass code: empty for a guest, who has not saved their progress yet (ADR 0021).
+   * Where the progress server runs, it brings progress back on any device (ADR 0018).
+   */
   readonly resumeCode: string;
   readonly finishedIds: readonly string[];
   /** The last ready lesson the child opened. */
   readonly lastLessonId: string | null;
   /** The progress server issued `resumeCode` (see SavedProgress). */
   readonly codeOnServer: boolean;
+  /** Without sync: the pass logged out of on this device, so logging in again brings it back. */
+  readonly parkedPass: ParkedPass | null;
 }
 
 /** How a lesson looks on the color path. */
@@ -32,13 +37,19 @@ export interface PathLesson extends CourseLesson {
 }
 
 /**
- * Progress on this device, for a store that has `lessons`: loaded on init (or started fresh with
- * a new resume code) and saved after every change. Storage failures only mean "not remembered".
+ * Progress on this device, for a store that has `lessons`: loaded on init (or started fresh as a
+ * guest, with no code) and saved after every change. Storage failures only mean "not remembered".
  */
 export function withProgress() {
   return signalStoreFeature(
     { state: type<{ lessons: readonly CourseLesson[] }>() },
-    withState<ProgressState>({ resumeCode: '', finishedIds: [], lastLessonId: null, codeOnServer: false }),
+    withState<ProgressState>({
+      resumeCode: '',
+      finishedIds: [],
+      lastLessonId: null,
+      codeOnServer: false,
+      parkedPass: null,
+    }),
     withComputed(({ lessons, finishedIds, lastLessonId, resumeCode, codeOnServer }) => {
       const continueLesson = computed<CourseLesson | undefined>(() => {
         const all = lessons();
@@ -49,6 +60,7 @@ export function withProgress() {
         return all.slice(lastIndex + 1).find(open) ?? all.slice(0, lastIndex + 1).find(open);
       });
       const sync = inject(PROGRESS_SYNC);
+      const shownResumeCode = computed(() => (sync && !codeOnServer() ? '' : resumeCode()));
       return {
         /**
          * This build has a progress server, so a resume code can bring progress back (ADR 0018).
@@ -56,11 +68,16 @@ export function withProgress() {
          */
         syncAvailable: computed(() => !!sync),
         /**
-         * The code to show the child. With sync, only the server issues codes, so a code made on
-         * this device is not shown until the first save swaps it for the real one: a child could
-         * otherwise write down a code that is about to change. Without sync, the device's code.
+         * The code to show the child, empty for a guest. With sync, only the server issues codes,
+         * so a code an older version made on this device is never shown (the child is a guest until
+         * "Save my progress"). Without sync, the device's code.
          */
-        shownResumeCode: computed(() => (sync && !codeOnServer() ? '' : resumeCode())),
+        shownResumeCode,
+        /**
+         * The child saved their progress to a pass (or logged in with one): the pretend account
+         * (ADR 0021). False for a guest.
+         */
+        signedIn: computed(() => shownResumeCode() !== ''),
         continueLesson,
         /** Nothing opened and nothing finished yet: Home says "Start" instead of "Continue". */
         isNewVisitor: computed(() => finishedIds().length === 0 && lastLessonId() === null),
@@ -86,7 +103,7 @@ export function withProgress() {
         }),
       };
     }),
-    withMethods((store) => ({
+    withMethods((store, sync = inject(PROGRESS_SYNC)) => ({
       /**
        * Use this progress from now on (a resume code restored from the server). Lessons that are
        * not in this course are dropped, as when loading from storage.
@@ -105,6 +122,53 @@ export function withProgress() {
       adoptServerCode(code: string): void {
         patchState(store, { resumeCode: code, codeOnServer: true });
       },
+      /**
+       * The server no longer knows this device's code (a year unused): the child is a guest again,
+       * keeping the progress on this device, and can save it to a new pass.
+       */
+      forgetServerCode(): void {
+        patchState(store, { resumeCode: '', codeOnServer: false });
+      },
+      /** "Save my progress" in a build without sync: a pass made and kept on this device. */
+      createLocalPass(): string {
+        const code = createResumeCode();
+        patchState(store, { resumeCode: code, codeOnServer: false });
+        return code;
+      },
+      /**
+       * Log out: this device goes back to a guest with no progress. Settings stay (they are this
+       * device's comfort). With sync, the progress is kept by the server; without, it is parked on
+       * this device so logging in again with the code brings it back.
+       */
+      signOut(): void {
+        const code = store.resumeCode();
+        patchState(store, {
+          parkedPass:
+            !sync && code
+              ? { resumeCode: code, finishedIds: store.finishedIds(), lastLessonId: store.lastLessonId() }
+              : store.parkedPass(),
+          resumeCode: '',
+          codeOnServer: false,
+          finishedIds: [],
+          lastLessonId: null,
+        });
+      },
+      /**
+       * Log in, without sync: only the pass parked on this device can come back. Lessons finished
+       * since (as a guest) are kept too. False when `code` is not that pass.
+       */
+      restoreParkedPass(code: string): boolean {
+        const parked = store.parkedPass();
+        if (parked?.resumeCode !== code) return false;
+        patchState(store, (s) => ({
+          resumeCode: parked.resumeCode,
+          codeOnServer: false,
+          finishedIds: [...new Set([...parked.finishedIds, ...s.finishedIds])],
+          lastLessonId: s.lastLessonId ?? parked.lastLessonId,
+          parkedPass: null,
+        }));
+        return true;
+      },
       isFinished(id: string): boolean {
         return store.finishedIds().includes(id);
       },
@@ -121,8 +185,7 @@ export function withProgress() {
     })),
     withHooks({
       onInit(store) {
-        // Prerendering (ADR 0014): no device, so no progress and no resume code. A code made here
-        // would be baked into the HTML and shown to every visitor until the app starts.
+        // Prerendering (ADR 0014): no device, so no progress, and every visitor starts as a guest.
         if (isPlatformServer(inject(PLATFORM_ID))) return;
         const storage = inject(PROGRESS_STORAGE);
         const saved = parseProgress(
@@ -131,16 +194,18 @@ export function withProgress() {
         );
         patchState(
           store,
+          // A first visit is a guest: a code only comes with "Save my progress" (ADR 0021).
           saved ?? {
-            resumeCode: createResumeCode(),
+            resumeCode: '',
             finishedIds: [],
             lastLessonId: null,
             codeOnServer: false,
+            parkedPass: null,
           },
         );
-        // watchState runs now and synchronously after every patch, so a new code is saved at once.
-        watchState(store, ({ resumeCode, finishedIds, lastLessonId, codeOnServer }) =>
-          storage.write({ resumeCode, finishedIds, lastLessonId, codeOnServer }),
+        // watchState runs now and synchronously after every patch, so every change is saved at once.
+        watchState(store, ({ resumeCode, finishedIds, lastLessonId, codeOnServer, parkedPass }) =>
+          storage.write({ resumeCode, finishedIds, lastLessonId, codeOnServer, parkedPass }),
         );
       },
     }),

@@ -63,8 +63,13 @@ export class HomePage {
     })),
   );
 
-  /** "I have a pass" (first visit, where progress syncs): the "Type your pass code" step. */
+  /** "I have a pass" (a guest, ADR 0021): log in with a pass code. */
   protected openRestore(trigger: HTMLElement): void {
     this.pass().openRestore(trigger);
+  }
+
+  /** "Save my progress" (a guest with finished lessons): the My Pass tab, where the pass is made. */
+  protected openPass(): void {
+    this.pass().openFlyout();
   }
 }

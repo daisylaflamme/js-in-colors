@@ -16,12 +16,15 @@ import { IconComponent } from '../icon/icon';
 import { AvatarComponent } from '../pass/avatar';
 
 /** Where a "use my code" try stands. The owner sets it after `submitted`. */
-export type ResumeCodeStatus = 'idle' | 'busy' | 'invalid' | 'not-found' | 'resting' | 'offline';
+export type ResumeCodeStatus =
+  'idle' | 'busy' | 'invalid' | 'not-found' | 'elsewhere' | 'resting' | 'offline';
 
 /** What the child reads for each problem: short, kind, and saying what to do next. */
 export const RESUME_CODE_MESSAGES: Record<Exclude<ResumeCodeStatus, 'idle' | 'busy'>, string> = {
   invalid: 'That does not look like a pass code. A code looks like swift-dog-11.',
   'not-found': 'That pass did not work. Check each word and the number.',
+  // A build without sync (the public demo): passes stay on the device that made them (ADR 0021).
+  elsewhere: 'That pass did not work here. On this site, a pass only works on the device that made it.',
   resting: 'Lots of tries! Wait a minute, then try again.',
   offline: 'We could not reach your saved progress right now. Try again later.',
 };
@@ -29,8 +32,8 @@ export const RESUME_CODE_MESSAGES: Record<Exclude<ResumeCodeStatus, 'idle' | 'bu
 let nextId = 0;
 
 /**
- * "Use a different pass" (ADR 0018, docs/mockups/pass-and-settings.md): a modal form to bring a
- * pass to this device. Finished lessons from both are kept, and this device then uses that pass.
+ * Log in with a pass: "I have a pass" and "Use a different pass" (ADR 0018, 0021,
+ * docs/mockups/pass-and-settings.md): a modal form to bring a pass to this device. Finished lessons from both are kept, and this device then uses that pass.
  * Presentational: emits the typed text; the owner checks it and reports back through `status`,
  * then sets `welcomeCode` to show the "Welcome back" step.
  * Problems are announced (role="alert"), tied to the field (aria-invalid, aria-describedby),

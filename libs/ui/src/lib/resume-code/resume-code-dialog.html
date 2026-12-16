@@ -21,13 +21,13 @@
   } @else {
     <form class="box" novalidate (submit)="submit($event)">
       <div class="head">
-        <h2 class="title" [id]="titleId">Type your pass code</h2>
+        <h2 class="title" [id]="titleId">Log in with your pass</h2>
         <button type="button" class="close" aria-label="Close" (click)="closed.emit()">
           <jic-icon name="close" />
         </button>
       </div>
       <p class="intro">
-        Did you learn on another device? Type its pass code to keep going here.
+        Type your pass code to keep going. It is your username and password in one.
         @if (currentCode(); as code) {
           <span class="keep"
             >Lessons you finished here stay too. This device then uses that pass instead of
@@ -63,7 +63,7 @@
       </div>
       <div class="actions">
         <button type="submit" class="go" [attr.aria-disabled]="busy() ? 'true' : null">
-          {{ busy() ? 'Looking…' : 'Use this pass' }}
+          {{ busy() ? 'Looking…' : 'Log in' }}
         </button>
         <button type="button" class="cancel" (click)="closed.emit()">Cancel</button>
       </div>

@@ -1,53 +1,123 @@
-<h2 class="title">
-  @if (code()) {
-    Welcome back, <span class="code">{{ code() }}</span
-    >!
-  } @else {
-    Your Explorer Pass
-  }
-</h2>
-
-<jic-pass-card
-  [code]="code()"
-  [pendingText]="pendingText()"
-  [avatarId]="avatarId()"
-  [finished]="finished()"
-  [total]="total()"
-/>
-
-<p class="info">
-  <jic-icon name="cloud-check" [size]="28" />
-  <span>
-    @if (synced()) {
-      Your progress is saved under this pass. Use this code on any device to keep going.
-    } @else {
-      Your progress is saved on this device.
-    }
-  </span>
-</p>
-
-@if (code()) {
-  <div class="download">
-    <button type="button" class="primary" (click)="downloadRequested.emit()">
-      <jic-icon name="download" />
-      Download my pass picture
-    </button>
-    <p class="caption">Saves a picture in your Downloads folder</p>
-    <p class="status" role="status">
-      @switch (pictureState()) {
-        @case ('saved') {
-          Your pass picture is saved.
-        }
-        @case ('failed') {
-          This browser could not make the picture.
-        }
-      }
+@switch (mode()) {
+  @case ('guest') {
+    <h2 class="title" #focusTarget tabindex="-1">You are exploring as a guest</h2>
+    <jic-pass-card
+      [code]="''"
+      pendingText="Not saved yet"
+      [avatarId]="avatarId()"
+      [finished]="finished()"
+      [total]="total()"
+    />
+    <p class="lead">
+      Your progress is only on this device for now. Save it to get your own pass. Then you can keep going on
+      any device.
     </p>
-  </div>
+    <div class="download">
+      <button type="button" class="primary" [attr.aria-disabled]="saving() ? 'true' : null" (click)="save()">
+        <jic-icon name="cloud-check" />
+        {{ saving() ? 'Making your pass…' : 'Save my progress' }}
+      </button>
+    </div>
+    <div class="problem" role="alert">
+      @if (saveProblem(); as problem) {
+        <jic-icon name="no" />
+        <span>{{ saveMessages[problem] }}</span>
+      }
+    </div>
+    <button type="button" class="different" (click)="restoreRequested.emit()">I have a pass</button>
+  }
+  @case ('new') {
+    <h2 class="title" #focusTarget tabindex="-1">This is your pass!</h2>
+    <jic-pass-card [code]="code()" [avatarId]="avatarId()" [finished]="finished()" [total]="total()" />
+    <ul class="explain">
+      <li>
+        <span class="code">{{ code() }}</span> is your pass code. It is your username and password in one.
+      </li>
+      <li>Your finished lessons and your settings are saved in your pass.</li>
+      <li>It has no name and nothing about you. This device remembers it for you.</li>
+      <li>On another device, tap “I have a pass” and type your code.</li>
+    </ul>
+    <div class="download">
+      <p class="keep">Keep it safe: download the picture, or take a screenshot.</p>
+      <button type="button" class="primary" (click)="downloadRequested.emit()">
+        <jic-icon name="download" />
+        Download my pass picture
+      </button>
+      <p class="caption">Saves a picture in your Downloads folder</p>
+      <p class="status" role="status">
+        @switch (pictureState()) {
+          @case ('saved') {
+            Your pass picture is saved.
+          }
+          @case ('failed') {
+            This browser could not make the picture.
+          }
+        }
+      </p>
+    </div>
+    <button type="button" class="secondary" (click)="doneRequested.emit()">Done</button>
+  }
+  @case ('confirm-logout') {
+    <h2 class="title">
+      Log out of <span class="code">{{ code() }}</span
+      >?
+    </h2>
+    <p class="lead">
+      @if (synced()) {
+        Your progress stays saved in your pass.
+      } @else {
+        Your progress stays saved on this device.
+      }
+      To come back, log in with your code: <span class="code">{{ code() }}</span
+      >.
+    </p>
+    <div class="choices">
+      <button type="button" class="secondary" #focusTarget (click)="logoutCancelled.emit()">
+        Stay logged in
+      </button>
+      <button type="button" class="primary" (click)="logoutConfirmed.emit()">Log out</button>
+    </div>
+  }
+  @default {
+    <h2 class="title" #focusTarget tabindex="-1">
+      Welcome back, <span class="code">{{ code() }}</span
+      >!
+    </h2>
+    <jic-pass-card [code]="code()" [avatarId]="avatarId()" [finished]="finished()" [total]="total()" />
+    <p class="info">
+      <jic-icon name="cloud-check" [size]="28" />
+      <span>
+        @if (synced()) {
+          Your progress is saved under this pass. Use this code on any device to keep going.
+        } @else {
+          Your progress is saved under this pass on this device.
+        }
+      </span>
+    </p>
+    <div class="download">
+      <button type="button" class="primary" (click)="downloadRequested.emit()">
+        <jic-icon name="download" />
+        Download my pass picture
+      </button>
+      <p class="caption">Saves a picture in your Downloads folder</p>
+      <p class="status" role="status">
+        @switch (pictureState()) {
+          @case ('saved') {
+            Your pass picture is saved.
+          }
+          @case ('failed') {
+            This browser could not make the picture.
+          }
+        }
+      </p>
+    </div>
+    <div class="links">
+      <button type="button" class="different" (click)="restoreRequested.emit()">
+        Not you? Use a different pass
+      </button>
+      <button type="button" class="different logout" (click)="logoutRequested.emit()">Log out</button>
+    </div>
+  }
 }
 
-@if (synced()) {
-  <button type="button" class="different" (click)="restoreRequested.emit()">
-    Not you? Use a different pass
-  </button>
-}
+<p class="status notice" role="status">{{ notice() }}</p>

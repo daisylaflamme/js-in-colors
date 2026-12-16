@@ -1,7 +1,9 @@
 /**
  * The Explorer Pass (docs/mockups/pass-and-settings.md): the header chip and its one flyout with
- * My Pass and Settings, at the three sizes and in the three themes. Restoring a pass needs the
- * progress server: see resume-sync.cy.ts (live build).
+ * My Pass and Settings, at the three sizes and in the three themes. The pretend account
+ * (ADR 0021): a guest saves their progress to a pass, logs out, and logs back in with the code
+ * (this build keeps the pass on the device). Passes across devices need the progress server: see
+ * resume-sync.cy.ts (live build).
  */
 import { pressEnter, tabTo } from '../support/keyboard';
 
@@ -15,12 +17,12 @@ const chip = () => cy.get('button[jic-pass-chip]');
 const flyout = () => cy.get('jic-pass-flyout dialog');
 
 /** Visit with progress saved, and record the files the page asks the browser to download. */
-function visitWithPass(path = '/'): void {
+function visitWithPass(path = '/', resumeCode = 'swift-dog-11'): void {
   cy.visit(path, {
     onBeforeLoad(win) {
       win.localStorage.setItem(
         'jic.progress',
-        JSON.stringify({ v: 1, resumeCode: 'swift-dog-11', finishedIds: ['hello'], lastLessonId: 'output' }),
+        JSON.stringify({ v: 1, resumeCode, finishedIds: ['hello'], lastLessonId: 'output' }),
       );
       const downloads: string[] = [];
       (win as unknown as { downloads: string[] }).downloads = downloads;
@@ -83,12 +85,62 @@ for (const vp of VIEWPORTS) {
       });
     });
 
+    it('a guest saves to a pass, logs out after asking, and logs back in with the keyboard', () => {
+      visitWithPass('/', '');
+      cy.get('h1').should('have.text', 'Welcome back!');
+      chip().find('.code').should('have.text', 'My pass');
+      // Home offers both to a guest with a finished lesson.
+      cy.get('#main').focus();
+      tabTo('button.save-pass', 'Save my progress');
+      pressEnter();
+      cy.get('jic-my-pass-panel h2').should('have.text', 'You are exploring as a guest');
+      cy.get('jic-pass-card .code').should('have.text', 'Not saved yet');
+      cy.checkPageA11y();
+
+      tabTo('jic-my-pass-panel button', 'Save my progress');
+      pressEnter();
+      cy.get('jic-my-pass-panel h2').should('have.text', 'This is your pass!');
+      cy.focused().should('match', 'jic-my-pass-panel h2');
+      cy.get('jic-my-pass-panel .explain').should('contain.text', 'username and password in one');
+      cy.checkPageA11y();
+      cy.get('jic-pass-card .code')
+        .invoke('text')
+        .then((code) => {
+          tabTo('jic-my-pass-panel button', 'Done');
+          pressEnter();
+          cy.get('jic-my-pass-panel h2').should(($h) =>
+            expect($h.text().trim()).to.eq(`Welcome back, ${code}!`),
+          );
+
+          tabTo('jic-my-pass-panel button', 'Log out');
+          pressEnter();
+          cy.focused().should('contain.text', 'Stay logged in');
+          cy.checkPageA11y();
+          tabTo('jic-my-pass-panel .choices button', 'Log out');
+          pressEnter();
+          cy.get('jic-my-pass-panel h2').should('have.text', 'You are exploring as a guest');
+          cy.get('jic-my-pass-panel .notice').should('have.text', 'You logged out.');
+          cy.get('jic-pass-card .count').should('have.text', '0 of 10 lessons');
+
+          tabTo('jic-my-pass-panel button', 'I have a pass');
+          pressEnter();
+          cy.get('jic-resume-code-dialog h2').should('have.text', 'Log in with your pass');
+          cy.focused().type(`${code}{enter}`);
+          cy.get('jic-resume-code-dialog h2').should(($h) =>
+            expect($h.text().replace(/\s+/g, ' ').trim()).to.eq(`Welcome back, ${code}!`),
+          );
+          cy.focused().type('{enter}'); // Let’s go
+          chip().find('.code').should('have.text', code);
+          cy.get('jic-color-path [data-state="finished"]').should('have.length', 1);
+        });
+    });
+
     it('downloads the pass picture as explorer-pass-<code>.png', () => {
       visitWithPass();
       chip().click();
       cy.contains('jic-my-pass-panel button', 'Download my pass picture').click();
       // Drawing waits for the web fonts, so give it time.
-      cy.get('jic-my-pass-panel [role="status"]', { timeout: 15000 }).should(($s) =>
+      cy.get('jic-my-pass-panel .download [role="status"]', { timeout: 15000 }).should(($s) =>
         expect($s.text().trim()).to.eq('Your pass picture is saved.'),
       );
       cy.window().its('downloads').should('deep.equal', ['explorer-pass-swift-dog-11.png']);
@@ -108,6 +160,15 @@ describe('pass flyout themes', () => {
         cy.document().then((doc) => doc.documentElement.setAttribute('data-theme', theme));
         chip().click();
         cy.get('jic-my-pass-panel').should('be.visible');
+        cy.checkPageA11y();
+        cy.contains('jic-my-pass-panel button', 'Log out').click();
+        cy.contains('jic-my-pass-panel h2', 'Log out of');
+        cy.checkPageA11y();
+        cy.contains('jic-my-pass-panel .choices button', 'Log out').click();
+        cy.contains('jic-my-pass-panel h2', 'guest');
+        cy.checkPageA11y();
+        cy.contains('jic-my-pass-panel button', 'Save my progress').click();
+        cy.contains('jic-my-pass-panel h2', 'This is your pass!');
         cy.checkPageA11y();
         cy.contains('jic-pass-flyout .tab', 'Settings').click();
         cy.get('jic-settings-panel').should('be.visible');
