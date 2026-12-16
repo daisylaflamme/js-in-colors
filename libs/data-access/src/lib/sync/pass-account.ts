@@ -1,7 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { CourseStore } from '../course.store';
-import { PROGRESS_SYNC } from '../progress/progress-sync';
-import { type CreatePassResult, ProgressAutosave } from './progress-autosave';
+import { type CreatePassResult, PASS_CLAIM } from './pass-claim';
 import { type RestoreResult, ResumeCodeRestore } from './resume-code-restore';
 
 /**
@@ -13,18 +12,18 @@ import { type RestoreResult, ResumeCodeRestore } from './resume-code-restore';
 @Injectable({ providedIn: 'root' })
 export class PassAccount {
   private readonly course = inject(CourseStore);
-  private readonly sync = inject(PROGRESS_SYNC);
-  private readonly autosave = inject(ProgressAutosave);
+  /** Null without sync: then the pass is made and kept on this device. */
+  private readonly claim = inject(PASS_CLAIM, { optional: true });
   private readonly restorer = inject(ResumeCodeRestore);
 
   /** "Save my progress": a new pass holding this device's progress. */
   async create(): Promise<CreatePassResult> {
     if (this.course.signedIn()) return 'created';
-    if (!this.sync) {
+    if (!this.claim) {
       this.course.createLocalPass();
       return 'created';
     }
-    return this.autosave.createPass();
+    return this.claim();
   }
 
   /** Log in with a code the child typed. */

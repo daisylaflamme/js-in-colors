@@ -27,7 +27,11 @@ export class ResumeCodeRestore {
   async restore(input: string): Promise<RestoreResult> {
     const code = normalizeResumeCode(input);
     if (!code) return 'invalid';
-    if (!this.sync) return this.course.restoreParkedPass(code) ? 'restored' : 'elsewhere';
+    if (!this.sync) {
+      // The pass the child is already logged in to: nothing to change.
+      if (code === this.course.resumeCode()) return 'restored';
+      return this.course.restoreParkedPass(code) ? 'restored' : 'elsewhere';
+    }
     const result = await this.sync.load(code);
     if (result.kind !== 'found') return result.kind;
     const merged = mergeSyncedProgress(

@@ -14,7 +14,7 @@ import {
   SyncRestingError,
   SyncUnknownCodeError,
 } from '../progress/progress-sync';
-import { ProgressAutosave } from './progress-autosave';
+import { ProgressAutosave, providePassClaim } from './progress-autosave';
 
 /** Where the progress server listens. Same origin by default (the dev proxy routes /api to apps/api). */
 export const SYNC_API_URL = new InjectionToken<string>('SyncApiUrl', {
@@ -89,6 +89,7 @@ export function provideProgressSync(): EnvironmentProviders {
   return makeEnvironmentProviders([
     { provide: PROGRESS_SYNC, useFactory: () => httpProgressSync(inject(SYNC_API_URL), inject(SYNC_FETCH)) },
     { provide: SYNC_STATE, useFactory: () => inject(ProgressAutosave).state },
+    providePassClaim(),
     provideEnvironmentInitializer(() => inject(ProgressAutosave).start()),
   ]);
 }

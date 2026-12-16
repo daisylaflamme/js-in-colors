@@ -185,6 +185,19 @@ describe('CourseStore progress', () => {
     expect(store.parkedPass()).toBeNull();
   });
 
+  it('parks the pass the child was logged in to when they switch to the parked one', () => {
+    const { store } = setup(saved(['hello'], 'output'));
+    store.signOut(); // brave-otter-37 is parked
+    store.markFinished('jars');
+    const other = store.createLocalPass();
+    expect(store.restoreParkedPass('brave-otter-37')).toBe(true);
+    expect(store.finishedIds()).toEqual(['hello', 'jars']);
+    expect(store.parkedPass()).toEqual({ resumeCode: other, finishedIds: ['jars'], lastLessonId: null });
+    expect(store.restoreParkedPass(other)).toBe(true);
+    expect(store.shownResumeCode()).toBe(other);
+    expect(store.parkedPass()?.resumeCode).toBe('brave-otter-37');
+  });
+
   it('restores saved progress and keeps the code', () => {
     const { store } = setup(saved(['hello', 'output'], 'output'));
     expect(store.resumeCode()).toBe('brave-otter-37');

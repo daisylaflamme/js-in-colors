@@ -20,7 +20,7 @@ import {
 } from '../settings/settings.feature';
 import { memoryProgressStorage } from '../testing/memory-progress-storage';
 import { httpProgressSync } from './http-progress-sync';
-import { ProgressAutosave, SYNC_DEBOUNCE_MS, SYNC_RETRY_MS } from './progress-autosave';
+import { ProgressAutosave, providePassClaim, SYNC_DEBOUNCE_MS, SYNC_RETRY_MS } from './progress-autosave';
 import { PassAccount } from './pass-account';
 import { ResumeCodeRestore } from './resume-code-restore';
 
@@ -80,6 +80,7 @@ function setup(initial: unknown, sync: ProgressSync | null, settings?: SettingsS
       { provide: LESSON_SOURCE, useValue: { course, loaders: {} } },
       memory.provider,
       { provide: PROGRESS_SYNC, useValue: sync },
+      ...(sync ? [providePassClaim()] : []),
       ...(settings
         ? [
             provideStore(),
@@ -324,6 +325,8 @@ describe('PassAccount (ADR 0021)', () => {
     expect(await account.logIn('blue-fox-42')).toBe('elsewhere');
     expect(await account.logIn(code)).toBe('restored');
     expect(store.finishedIds()).toEqual(['hello']);
+    expect(await account.logIn(code)).toBe('restored'); // already logged in to it: no change
+    expect(store.shownResumeCode()).toBe(code);
   });
 
   it('asks the server for the pass where there is one', async () => {
