@@ -13,6 +13,7 @@ import {
   SYNC_STATE,
   type SyncState,
 } from '@jic/data-access';
+import { providePassClaim } from '@jic/data-access/sync';
 import { HomePage } from './home-page';
 
 const saved = (finishedIds: string[], lastLessonId: string | null, codeOnServer = false) => ({
@@ -35,6 +36,7 @@ async function setup(
       provideRouter([]),
       memoryProgressStorage(progress).provider,
       { provide: PROGRESS_SYNC, useValue: sync },
+      ...(sync ? [providePassClaim()] : []),
       { provide: SYNC_STATE, useValue: syncState.asReadonly() },
       provideStore(),
       provideSettings(),
@@ -177,6 +179,13 @@ describe('HomePage', () => {
       ).toEqual(['Save my progress', 'I have a pass']);
     });
 
+    it('gives focus back to "Save my progress" when the flyout it opened closes', async () => {
+      const page = await setup(guest(['hello']));
+      await click(page, '.save-pass');
+      await click(page, 'jic-pass-flyout .close');
+      expect(document.activeElement).toBe(page.el.querySelector('.save-pass'));
+    });
+
     it('saves the progress to a new pass, explains it, then shows it as logged in', async () => {
       const page = await setup(guest(['hello']));
       await click(page, '.save-pass');
@@ -190,6 +199,8 @@ describe('HomePage', () => {
       await click(page, 'jic-my-pass-panel .secondary');
       expect(page.text('jic-my-pass-panel h2')).toBe(`Welcome back, ${code}!`);
       expect(page.el.querySelector('.guest-actions')).toBeNull();
+      await click(page, 'jic-pass-flyout .close'); // the Home button is gone: focus goes to the chip
+      expect(document.activeElement).toBe(page.el.querySelector('button[jic-pass-chip]'));
     });
 
     it('logs out after asking, and logs back in on this device with the same code', async () => {

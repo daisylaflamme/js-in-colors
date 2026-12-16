@@ -11,7 +11,9 @@
     @if (!course.signedIn()) {
       <div class="guest-actions">
         @if (course.finishedCount() > 0) {
-          <button type="button" class="have-pass save-pass" (click)="openPass()">Save my progress</button>
+          <button #savePass type="button" class="have-pass save-pass" (click)="openPass(savePass)">
+            Save my progress
+          </button>
         }
         <button #havePass type="button" class="have-pass" (click)="openRestore(havePass)">
           I have a pass

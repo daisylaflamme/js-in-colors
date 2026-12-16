@@ -69,7 +69,7 @@ export class HomePage {
   }
 
   /** "Save my progress" (a guest with finished lessons): the My Pass tab, where the pass is made. */
-  protected openPass(): void {
-    this.pass().openFlyout();
+  protected openPass(trigger: HTMLElement): void {
+    this.pass().openFlyout(trigger);
   }
 }
