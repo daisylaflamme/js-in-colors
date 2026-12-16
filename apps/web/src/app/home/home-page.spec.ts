@@ -143,10 +143,90 @@ describe('HomePage', () => {
     expect(el.querySelector('jic-pass-flyout dialog')?.hasAttribute('open')).toBe(true);
     expect(text('jic-my-pass-panel h2')).toBe('Welcome back, brave-otter-37!');
     expect(text('jic-pass-card .count')).toBe('1 of 10 lessons');
-    expect(text('jic-my-pass-panel .info')).toBe('Your progress is saved on this device.');
+    expect(text('jic-my-pass-panel .info')).toBe('Your progress is saved under this pass on this device.');
     expect(text('jic-my-pass-panel .primary')).toBe('Download my pass picture');
-    // No server: no other pass to use.
-    expect(el.querySelector('jic-my-pass-panel .different')).toBeNull();
+    expect(text('jic-my-pass-panel .different')).toBe('Not you? Use a different pass');
+    // Logged in: Home does not offer to save or log in.
+    expect(el.querySelector('.guest-actions')).toBeNull();
+  });
+
+  describe('the pretend account (ADR 0021)', () => {
+    const guest = (finishedIds: string[] = []) => ({
+      v: 1,
+      resumeCode: '',
+      finishedIds,
+      lastLessonId: finishedIds.at(-1) ?? null,
+      codeOnServer: false,
+    });
+    const click = async (page: Awaited<ReturnType<typeof setup>>, selector: string) => {
+      page.el.querySelector<HTMLButtonElement>(selector)?.click();
+      await page.fixture.whenStable();
+      await page.fixture.whenStable();
+    };
+
+    it('a first visit is a guest: "I have a pass" on Home, and "Save my progress" once a lesson is done', async () => {
+      const first = await setup();
+      expect(first.text('button[jic-pass-chip]')).toBe('My pass');
+      expect(first.text('.guest-actions')).toBe('I have a pass');
+      await first.openFlyout();
+      expect(first.text('jic-my-pass-panel h2')).toBe('You are exploring as a guest');
+      TestBed.resetTestingModule();
+      const later = await setup(guest(['hello']));
+      expect(
+        [...later.el.querySelectorAll('.guest-actions button')].map((b) => b.textContent?.trim()),
+      ).toEqual(['Save my progress', 'I have a pass']);
+    });
+
+    it('saves the progress to a new pass, explains it, then shows it as logged in', async () => {
+      const page = await setup(guest(['hello']));
+      await click(page, '.save-pass');
+      expect(page.el.querySelector('jic-pass-flyout dialog')?.hasAttribute('open')).toBe(true);
+      await click(page, 'jic-my-pass-panel .primary');
+      expect(page.text('jic-my-pass-panel h2')).toBe('This is your pass!');
+      const code = page.text('jic-pass-card .code') ?? '';
+      expect(code).toMatch(/^[a-z]+-[a-z]+-\d\d$/);
+      expect(page.text('button[jic-pass-chip]')).toBe(`My pass: ${code}`);
+      expect(page.text('jic-my-pass-panel .explain')).toContain('username and password in one');
+      await click(page, 'jic-my-pass-panel .secondary');
+      expect(page.text('jic-my-pass-panel h2')).toBe(`Welcome back, ${code}!`);
+      expect(page.el.querySelector('.guest-actions')).toBeNull();
+    });
+
+    it('logs out after asking, and logs back in on this device with the same code', async () => {
+      const page = await setup(saved(['hello'], 'hello'));
+      await page.openFlyout();
+      await click(page, 'jic-my-pass-panel .logout');
+      expect(page.text('jic-my-pass-panel h2')).toBe('Log out of brave-otter-37?');
+      await click(page, 'jic-my-pass-panel .secondary'); // Stay logged in
+      expect(page.text('jic-my-pass-panel h2')).toBe('Welcome back, brave-otter-37!');
+      await click(page, 'jic-my-pass-panel .logout');
+      await click(page, 'jic-my-pass-panel .choices .primary'); // Log out
+      expect(page.text('jic-my-pass-panel h2')).toBe('You are exploring as a guest');
+      expect(page.text('jic-my-pass-panel .notice')).toBe('You logged out.');
+      expect(page.text('button[jic-pass-chip]')).toBe('My pass');
+      expect(page.el.querySelectorAll('jic-color-path [data-state="finished"]')).toHaveLength(0);
+
+      // Log in again from the panel's "I have a pass".
+      await click(page, 'jic-my-pass-panel .different');
+      const field = page.el.querySelector<HTMLInputElement>('jic-resume-code-dialog input');
+      if (!field) throw new Error('no field');
+      const submit = async (typed: string) => {
+        field.value = typed;
+        field.dispatchEvent(new Event('input'));
+        page.el
+          .querySelector('jic-resume-code-dialog form')
+          ?.dispatchEvent(new Event('submit', { cancelable: true }));
+        await page.fixture.whenStable();
+        await page.fixture.whenStable();
+      };
+      await submit('red-owl-17');
+      expect(page.text('jic-resume-code-dialog [role="alert"]')).toContain(
+        'only works on the device that made it',
+      );
+      await submit('brave-otter-37');
+      expect(page.text('jic-resume-code-dialog h2')).toBe('Welcome back, brave-otter-37!');
+      expect(page.el.querySelectorAll('jic-color-path [data-state="finished"]')).toHaveLength(1);
+    });
   });
 
   it('changes settings at once from the Settings tab and saves each change', async () => {
@@ -185,13 +265,7 @@ describe('HomePage', () => {
       save: vi.fn(async () => undefined),
     });
 
-    it('is not offered without a progress server (the public site)', async () => {
-      const { el } = await setup();
-      expect(el.querySelector('.have-pass')).toBeNull();
-      expect(el.querySelector('jic-resume-code-dialog')).toBeNull();
-    });
-
-    it('offers "I have a pass" to first-time visitors only', async () => {
+    it('offers "I have a pass" to guests only', async () => {
       const { el } = await setup(saved([], null), server({ kind: 'not-found' }));
       expect(el.querySelector('.have-pass')?.textContent?.trim()).toBe('I have a pass');
       TestBed.resetTestingModule();
@@ -199,13 +273,36 @@ describe('HomePage', () => {
       expect(back.el.querySelector('.have-pass')).toBeNull();
     });
 
-    it('shows no code until the server issues one', async () => {
-      const { text, openFlyout } = await setup(saved([], null), server({ kind: 'not-found' }));
+    it('shows no code until the guest saves, then the one the server issued', async () => {
+      const sync = server({ kind: 'not-found' });
+      const { fixture, el, text, openFlyout } = await setup(saved(['hello'], 'hello'), sync);
       expect(text('button[jic-pass-chip]')).toBe('My pass');
       await openFlyout();
-      expect(text('jic-pass-card .code')).toBe('Comes after your first lesson');
-      expect(text('jic-my-pass-panel h2')).toBe('Your Explorer Pass');
-      expect(text('jic-my-pass-panel .primary')).toBeUndefined(); // no picture without a code
+      expect(text('jic-pass-card .code')).toBe('Not saved yet');
+      expect(text('jic-my-pass-panel h2')).toBe('You are exploring as a guest');
+      expect(sync.claim).not.toHaveBeenCalled();
+      el.querySelector<HTMLButtonElement>('jic-my-pass-panel .primary')?.click();
+      await fixture.whenStable();
+      await fixture.whenStable();
+      expect(sync.claim).toHaveBeenCalledOnce();
+      expect(text('jic-my-pass-panel h2')).toBe('This is your pass!');
+      expect(text('jic-pass-card .code')).toBe('red-owl-17');
+    });
+
+    it('says why the pass could not be made, and stays a guest', async () => {
+      const sync = server({ kind: 'not-found' });
+      sync.claim = vi.fn(async () => {
+        throw new Error('down');
+      });
+      const { fixture, el, text, openFlyout } = await setup(saved(['hello'], 'hello'), sync);
+      await openFlyout();
+      el.querySelector<HTMLButtonElement>('jic-my-pass-panel .primary')?.click();
+      await fixture.whenStable();
+      await fixture.whenStable();
+      expect(text('jic-my-pass-panel [role="alert"]')).toBe(
+        'We could not save your progress right now. Try again later.',
+      );
+      expect(text('jic-my-pass-panel h2')).toBe('You are exploring as a guest');
     });
 
     it('says where settings are saved, following autosave', async () => {
@@ -234,12 +331,6 @@ describe('HomePage', () => {
       );
       await first.openFlyout('Settings');
       expect(first.text('jic-settings-panel .saved')).toBe('Saved on this device');
-    });
-
-    it('says the progress is not online yet when lessons are done but no code came', async () => {
-      const { text, openFlyout } = await setup(saved(['hello'], 'hello'), server({ kind: 'not-found' }));
-      await openFlyout();
-      expect(text('jic-pass-card .code')).toBe('Not saved online yet');
     });
 
     async function tryCode(sync: ProgressSync, typed: string) {

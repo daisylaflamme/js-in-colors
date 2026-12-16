@@ -51,7 +51,14 @@ h1 {
   line-height: var(--line-height-tight);
 }
 
-// "I have a pass": a quiet link-style button for first-time visitors (where progress syncs).
+// A guest (ADR 0021): "Save my progress" (after a finished lesson) and "I have a pass", quiet
+// link-style buttons.
+.guest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
 .have-pass {
   @include button-reset;
   @include focus-ring;

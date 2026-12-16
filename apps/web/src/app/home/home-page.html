@@ -8,8 +8,15 @@
   <div class="welcome-text">
     <h1 id="home-title">{{ course.isNewVisitor() ? 'Hi, explorer!' : 'Welcome back!' }}</h1>
     <p class="lead">{{ lead() }}</p>
-    @if (course.syncAvailable() && course.isNewVisitor()) {
-      <button #havePass type="button" class="have-pass" (click)="openRestore(havePass)">I have a pass</button>
+    @if (!course.signedIn()) {
+      <div class="guest-actions">
+        @if (course.finishedCount() > 0) {
+          <button type="button" class="have-pass save-pass" (click)="openPass()">Save my progress</button>
+        }
+        <button #havePass type="button" class="have-pass" (click)="openRestore(havePass)">
+          I have a pass
+        </button>
+      </div>
     }
   </div>
   @if (course.certificateEarned()) {
