@@ -1,8 +1,8 @@
 /**
- * Resume-code sync (ADR 0018) on Home, against a live build (where the progress server runs):
+ * Resume-code sync (ADR 0018, 0021) on Home, against a live build (where the progress server runs):
  *   CYPRESS_chatMode=live npx nx e2e web-e2e --configuration=live --spec src/e2e/resume-sync.cy.ts
- * The progress server is faked with cy.intercept. Other builds have no "Use a different pass" or
- * "I have a pass" (home.cy.ts checks the Pages-like build).
+ * The progress server is faked with cy.intercept. Other builds keep the pass on the device
+ * (pass.cy.ts checks that flow).
  */
 import { pressEnter, tabTo } from '../support/keyboard';
 
@@ -52,22 +52,28 @@ for (const vp of [
   describeLive(`resume-code sync (${vp.name})`, () => {
     beforeEach(() => cy.viewport(vp.width, vp.height));
 
-    it('shows no code until the server issues one, then the code it issued', () => {
-      cy.intercept('POST', '/api/progress', {
-        statusCode: 201,
-        body: { code: 'gold-yak-55' },
-        delay: 800,
+    it('asks the server for a code only on "Save my progress", then shows the code it issued', () => {
+      const claims: unknown[] = [];
+      cy.intercept('POST', '/api/progress', (req) => {
+        claims.push(req.body);
+        req.reply({ statusCode: 201, body: { code: 'gold-yak-55' }, delay: 800 });
       }).as('claim');
       visitWithProgress(['hello'], false);
-      // The code made on this device is only a label until the first save: it is never shown.
+      // A guest (ADR 0021): a code made on this device by an older version is never shown.
       chipCode().should('have.text', 'My pass');
       cy.get('button[jic-pass-chip]').click();
-      cy.get('jic-pass-card .code').should('have.text', 'Not saved online yet');
+      cy.get('jic-pass-card .code').should('have.text', 'Not saved yet');
       cy.checkPageA11y();
+      // A guest is never sent (autosave would have claimed while the tab was checked).
+      cy.wrap(claims).should('have.length', 0);
 
+      cy.contains('jic-my-pass-panel button', 'Save my progress').click();
+      cy.contains('jic-my-pass-panel button', 'Making your pass…');
       cy.wait('@claim')
         .its('request.body')
         .should('deep.equal', { finishedIds: ['hello'], lastLessonId: 'hello' });
+      cy.get('jic-my-pass-panel h2').should('have.text', 'This is your pass!');
+      cy.wrap(claims).should('have.length', 1);
       cy.get('jic-pass-card .code').should('have.text', 'gold-yak-55');
       chipCode().should('have.text', 'gold-yak-55');
       cy.window().then((win) => {
@@ -126,7 +132,30 @@ for (const vp of [
       chipCode().should('have.text', 'brave-otter-37');
     });
 
-    it('offers "I have a pass" to a first-time visitor', () => {
+    it('logs out, then logs in on a new device with the same code', () => {
+      cy.intercept('GET', '/api/progress/brave-otter-37', {
+        statusCode: 200,
+        body: { finishedIds: ['hello'], lastLessonId: 'hello' },
+      }).as('load');
+      visitWithProgress(['hello']);
+      cy.get('button[jic-pass-chip]').click();
+      cy.contains('jic-my-pass-panel button', 'Log out').click();
+      cy.get('jic-my-pass-panel .lead').should('contain.text', 'Your progress stays saved in your pass.');
+      cy.contains('jic-my-pass-panel .choices button', 'Log out').click();
+      chipCode().should('have.text', 'My pass');
+      cy.get('jic-color-path [data-state="finished"]').should('have.length', 0);
+
+      cy.clearLocalStorage(); // a new device
+      cy.visit('/');
+      cy.contains('button.have-pass', 'I have a pass').click();
+      cy.focused().type('brave-otter-37{enter}');
+      cy.wait('@load');
+      cy.focused().click(); // Let’s go
+      chipCode().should('have.text', 'brave-otter-37');
+      cy.get('jic-color-path [data-state="finished"]').should('have.length', 1);
+    });
+
+    it('offers "I have a pass" to a guest', () => {
       cy.intercept('GET', '/api/progress/swift-dog-11', {
         statusCode: 200,
         body: { finishedIds: ['hello'], lastLessonId: 'hello' },
