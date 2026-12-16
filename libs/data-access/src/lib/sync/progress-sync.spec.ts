@@ -21,6 +21,7 @@ import {
 import { memoryProgressStorage } from '../testing/memory-progress-storage';
 import { httpProgressSync } from './http-progress-sync';
 import { ProgressAutosave, SYNC_DEBOUNCE_MS, SYNC_RETRY_MS } from './progress-autosave';
+import { PassAccount } from './pass-account';
 import { ResumeCodeRestore } from './resume-code-restore';
 
 const course: Course = {
@@ -98,26 +99,34 @@ describe('resume-code sync: autosave and restore', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('does nothing without a progress server (the public site)', async () => {
+  it('keeps the pass on the device without a progress server (the public site)', async () => {
     const { store, autosave, restore } = setup(here(['hello'], null, false), null);
     expect(store.syncAvailable()).toBe(false);
     expect(store.shownResumeCode()).toBe('brave-otter-37');
     store.markFinished('output');
     await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 5);
     expect(autosave.state()).toBe('off');
-    expect(await restore.restore('blue-fox-42')).toBe('offline');
+    // Only the pass logged out of on this device can come back (ADR 0021).
+    expect(await restore.restore('blue-fox-42')).toBe('elsewhere');
+    store.signOut();
+    expect(await restore.restore('Brave Otter 37')).toBe('restored');
+    expect(store.finishedIds()).toEqual(['hello', 'output']);
   });
-
-  it('asks the server for a code on the first save, then uses it', async () => {
+  it('asks the server for a code only when the guest saves, then uses it (ADR 0021)', async () => {
     const { sync, saves, claims } = fakeSync();
     const { store, autosave, box } = setup(here(['hello'], null, false), sync);
-    // The code made on this device is only a label: it is not shown until the server issues one.
+    // A code made on this device (older saves) is only a label: the child is a guest.
     expect(store.shownResumeCode()).toBe('');
+    expect(store.signedIn()).toBe(false);
     store.markOpened('output');
-    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 3);
+    expect(sync.claim).not.toHaveBeenCalled();
+
+    expect(await autosave.createPass()).toBe('created');
     expect(claims).toEqual([{ finishedIds: ['hello'], lastLessonId: 'output' }]);
     expect(store.resumeCode()).toBe('red-owl-17');
     expect(store.shownResumeCode()).toBe('red-owl-17');
+    expect(store.signedIn()).toBe(true);
     expect(box.saved).toMatchObject({ resumeCode: 'red-owl-17', codeOnServer: true });
     expect(autosave.state()).toBe('saved');
 
@@ -130,9 +139,9 @@ describe('resume-code sync: autosave and restore', () => {
     expect(saves).toEqual([
       { code: 'red-owl-17', progress: { finishedIds: ['hello', 'output'], lastLessonId: 'output' } },
     ]);
+    expect(await autosave.createPass()).toBe('created');
     expect(sync.claim).toHaveBeenCalledTimes(1);
   });
-
   it('saves once after changes settle, including what was loaded at start', async () => {
     const { sync, saves } = fakeSync();
     const { store, autosave } = setup(here(['hello']), sync);
@@ -149,24 +158,35 @@ describe('resume-code sync: autosave and restore', () => {
     expect(autosave.state()).toBe('saved');
   });
 
-  it('keeps a brand-new visitor off the server until they do something', async () => {
-    const { sync, claims } = fakeSync();
+  it('never sends a guest, and stops sending after log out', async () => {
+    const { sync, saves } = fakeSync();
     const { store } = setup(null, sync);
-    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 2);
-    expect(sync.claim).not.toHaveBeenCalled();
     store.markOpened('hello');
-    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
-    expect(claims).toHaveLength(1);
-  });
+    store.markFinished('hello');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 3);
+    expect(sync.claim).not.toHaveBeenCalled();
+    expect(sync.save).not.toHaveBeenCalled();
 
-  it('never asks for a second code while the first is on its way', async () => {
+    TestBed.resetTestingModule();
+    const second = fakeSync();
+    const { store: loggedIn } = setup(here(['hello']), second.sync);
+    loggedIn.signOut();
+    loggedIn.markFinished('output');
+    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 3);
+    expect(second.sync.save).not.toHaveBeenCalled();
+    // Nothing is parked where the server keeps the pass.
+    expect(loggedIn.parkedPass()).toBeNull();
+    expect(saves).toEqual([]);
+  });
+  it('sends a change made while the claim was on its way', async () => {
     const { sync, saves, fail } = fakeSync();
     fail.claimDelayMs = SYNC_DEBOUNCE_MS * 3;
-    const { store } = setup(here([], null, false), sync);
+    const { store, autosave } = setup(null, sync);
     store.markOpened('hello');
-    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
+    const created = autosave.createPass();
     store.markFinished('hello'); // while the claim is still waiting for the server
     await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 4);
+    expect(await created).toBe('created');
     expect(sync.claim).toHaveBeenCalledTimes(1);
     expect(store.resumeCode()).toBe('red-owl-17');
     expect(saves.at(-1)).toEqual({
@@ -174,17 +194,17 @@ describe('resume-code sync: autosave and restore', () => {
       progress: { finishedIds: ['hello'], lastLessonId: 'hello' },
     });
   });
-
-  it('keeps a code restored while a claim was on its way', async () => {
+  it('keeps a code logged in to while a claim was on its way', async () => {
     const { sync, fail } = fakeSync({
       kind: 'found',
       progress: { finishedIds: ['jars'], lastLessonId: 'jars' },
     });
     fail.claimDelayMs = SYNC_DEBOUNCE_MS * 3;
-    const { store, restore } = setup(here(['hello'], null, false), sync);
-    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS); // the claim starts
+    const { store, restore, autosave } = setup(here(['hello'], null, false), sync);
+    const created = autosave.createPass(); // the claim starts
     expect(await restore.restore('blue-fox-42')).toBe('restored');
     await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 4); // the claim answers
+    expect(await created).toBe('created');
     expect(sync.claim).toHaveBeenCalledTimes(1);
     expect(store.resumeCode()).toBe('blue-fox-42');
     expect(sync.save).toHaveBeenLastCalledWith('blue-fox-42', {
@@ -192,28 +212,27 @@ describe('resume-code sync: autosave and restore', () => {
       lastLessonId: 'jars',
     });
   });
-
   it('sends a later change that happens to match what the claim sent', async () => {
     const { sync, saves } = fakeSync();
-    const { store } = setup(here(['hello'], 'hello', false), sync);
-    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS); // claimed with lastLessonId 'hello'
+    const { store, autosave } = setup(here(['hello'], 'hello', false), sync);
+    await autosave.createPass(); // claimed with lastLessonId 'hello'
     store.markOpened('output');
     await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
     store.markOpened('hello'); // back to exactly what the claim sent
     await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
     expect(saves.map((s) => s.progress.lastLessonId)).toEqual(['output', 'hello']);
   });
-
-  it('gets a new code when the server has forgotten this one', async () => {
-    const { sync, claims, fail } = fakeSync();
+  it('makes the device a guest again, keeping its progress, when the server forgot the code', async () => {
+    const { sync, fail } = fakeSync();
     fail.unknown = true;
-    const { store } = setup(here(['hello']), sync);
+    const { store, autosave } = setup(here(['hello']), sync);
     await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS);
     expect(sync.save).toHaveBeenCalledWith('brave-otter-37', expect.anything());
-    expect(claims).toEqual([{ finishedIds: ['hello'], lastLessonId: null }]);
-    expect(store.resumeCode()).toBe('red-owl-17');
+    expect(sync.claim).not.toHaveBeenCalled();
+    expect(store.signedIn()).toBe(false);
+    expect(store.finishedIds()).toEqual(['hello']);
+    expect(autosave.state()).toBe('off');
   });
-
   it('retries a failed save with growing waits, then says offline', async () => {
     const { sync, saves, fail } = fakeSync();
     fail.times = 10;
@@ -232,16 +251,18 @@ describe('resume-code sync: autosave and restore', () => {
     expect(saves).toHaveLength(1);
   });
 
-  it('does not retry when the server asks to wait', async () => {
+  it('says when the server asks to wait or is away while saving a new pass', async () => {
     const { sync, fail } = fakeSync();
     fail.resting = true;
     const { store, autosave } = setup(here(['hello'], null, false), sync);
-    await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS + SYNC_RETRY_MS * 8);
-    expect(sync.claim).toHaveBeenCalledTimes(1);
-    expect(autosave.state()).toBe('offline');
+    expect(await autosave.createPass()).toBe('resting');
+    fail.resting = false;
+    fail.times = 1;
+    expect(await autosave.createPass()).toBe('offline');
     expect(store.shownResumeCode()).toBe('');
+    expect(await autosave.createPass()).toBe('created');
+    expect(store.shownResumeCode()).toBe('red-owl-17');
   });
-
   it('brings progress back under a typed code and keeps this device’s too', async () => {
     const { sync, saves } = fakeSync({
       kind: 'found',
@@ -289,6 +310,33 @@ describe('resume-code sync: autosave and restore', () => {
   });
 });
 
+describe('PassAccount (ADR 0021)', () => {
+  it('saves a guest to a pass on the device, logs out and logs back in, without a server', async () => {
+    setup(null, null);
+    const store = TestBed.inject(CourseStore);
+    const account = TestBed.inject(PassAccount);
+    store.markFinished('hello');
+    expect(await account.create()).toBe('created');
+    const code = store.shownResumeCode();
+    expect(code).not.toBe('');
+    account.logOut();
+    expect(store.signedIn()).toBe(false);
+    expect(await account.logIn('blue-fox-42')).toBe('elsewhere');
+    expect(await account.logIn(code)).toBe('restored');
+    expect(store.finishedIds()).toEqual(['hello']);
+  });
+
+  it('asks the server for the pass where there is one', async () => {
+    const { sync } = fakeSync();
+    setup(null, sync);
+    const account = TestBed.inject(PassAccount);
+    expect(await account.create()).toBe('created');
+    expect(TestBed.inject(CourseStore).shownResumeCode()).toBe('red-owl-17');
+    expect(await account.create()).toBe('created');
+    expect(sync.claim).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('settings on a pass (ADR 0020)', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -311,14 +359,14 @@ describe('settings on a pass (ADR 0020)', () => {
     expect(saves).toHaveLength(2);
   });
 
-  it('keeps a child who only changed settings off the server', async () => {
+  it('keeps a guest who changed settings off the server', async () => {
     const { sync } = fakeSync();
-    setup(here([], null, false), sync, initialSettings);
+    setup(here(['hello'], null, false), sync, initialSettings);
     TestBed.inject(Store).dispatch(SettingsActions.calmMotionToggled(5));
     await vi.advanceTimersByTimeAsync(SYNC_DEBOUNCE_MS * 3);
     expect(sync.claim).not.toHaveBeenCalled();
+    expect(sync.save).not.toHaveBeenCalled();
   });
-
   it('lets the settings on the pass win when it comes back', async () => {
     const { sync, saves } = fakeSync({
       kind: 'found',

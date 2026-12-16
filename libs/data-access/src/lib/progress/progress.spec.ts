@@ -38,9 +38,27 @@ describe('parseProgress', () => {
       finishedIds: ['hello'],
       lastLessonId: 'jars',
       codeOnServer: false,
+      parkedPass: null,
     });
     expect(parseProgress({ ...saved([]), codeOnServer: true }, ids)?.codeOnServer).toBe(true);
     expect(parseProgress({ ...saved([]), codeOnServer: 'yes' }, ids)?.codeOnServer).toBe(false);
+  });
+
+  it('accepts a guest (no code yet) and a parked pass, dropping unknown lessons', () => {
+    const guest = {
+      ...saved(['hello']),
+      resumeCode: '',
+      codeOnServer: true,
+      parkedPass: { resumeCode: 'calm-owl-20', finishedIds: ['output', 'gone'], lastLessonId: 'gone' },
+    };
+    expect(parseProgress(guest, ids)).toEqual({
+      resumeCode: '',
+      finishedIds: ['hello'],
+      lastLessonId: null,
+      codeOnServer: false,
+      parkedPass: { resumeCode: 'calm-owl-20', finishedIds: ['output'], lastLessonId: null },
+    });
+    expect(parseProgress({ ...guest, parkedPass: { resumeCode: 'Bob' } }, ids)?.parkedPass).toBeNull();
   });
 
   it('starts fresh on missing, malformed or old data', () => {
@@ -122,20 +140,49 @@ describe('CourseStore progress', () => {
     expect(memory.box.writes).toBe(0);
   });
 
-  it('starts a new visitor with a fresh code and saves it at once', () => {
+  it('starts a new visitor as a guest, with no code (ADR 0021)', () => {
     const { store, box } = setup();
-    expect(isResumeCode(store.resumeCode())).toBe(true);
+    expect(store.resumeCode()).toBe('');
+    expect(store.signedIn()).toBe(false);
     expect(store.isNewVisitor()).toBe(true);
     expect(store.continueLesson()?.id).toBe('hello');
     expect(box.saved).toEqual({
       v: 1,
-      resumeCode: store.resumeCode(),
+      resumeCode: '',
       finishedIds: [],
       lastLessonId: null,
       codeOnServer: false,
+      parkedPass: null,
     });
-    // No progress server in this build: the code made here is the one to show.
-    expect(store.shownResumeCode()).toBe(store.resumeCode());
+  });
+
+  it('makes a pass on the device when the guest saves (no progress server)', () => {
+    const { store, box } = setup();
+    store.markFinished('hello');
+    const code = store.createLocalPass();
+    expect(isResumeCode(code)).toBe(true);
+    expect(store.shownResumeCode()).toBe(code);
+    expect(store.signedIn()).toBe(true);
+    expect(box.saved).toMatchObject({ resumeCode: code, finishedIds: ['hello'] });
+  });
+
+  it('logs out to a guest with no progress, parks the pass, and logs back in with its code only', () => {
+    const { store, box } = setup(saved(['hello'], 'output'));
+    store.signOut();
+    expect(store.signedIn()).toBe(false);
+    expect(store.finishedCount()).toBe(0);
+    expect(store.lastLessonId()).toBeNull();
+    expect(box.saved).toMatchObject({
+      resumeCode: '',
+      parkedPass: { resumeCode: 'brave-otter-37', finishedIds: ['hello'], lastLessonId: 'output' },
+    });
+    store.markFinished('jars');
+    expect(store.restoreParkedPass('calm-owl-20')).toBe(false);
+    expect(store.signedIn()).toBe(false);
+    expect(store.restoreParkedPass('brave-otter-37')).toBe(true);
+    expect(store.shownResumeCode()).toBe('brave-otter-37');
+    expect(store.finishedIds()).toEqual(['hello', 'jars']);
+    expect(store.parkedPass()).toBeNull();
   });
 
   it('restores saved progress and keeps the code', () => {
@@ -150,7 +197,7 @@ describe('CourseStore progress', () => {
     store.markOpened('hello');
     store.markFinished('hello');
     store.markOpened('output');
-    expect(box.saved).toEqual({ ...saved(['hello'], 'output'), codeOnServer: false });
+    expect(box.saved).toEqual({ ...saved(['hello'], 'output'), codeOnServer: false, parkedPass: null });
   });
 
   it('only remembers ready lessons as opened', () => {

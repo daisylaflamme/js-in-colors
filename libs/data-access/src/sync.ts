@@ -3,3 +3,4 @@
 export * from './lib/sync/http-progress-sync';
 export * from './lib/sync/progress-autosave';
 export * from './lib/sync/resume-code-restore';
+export * from './lib/sync/pass-account';
