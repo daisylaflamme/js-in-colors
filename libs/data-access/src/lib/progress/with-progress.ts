@@ -154,8 +154,9 @@ export function withProgress() {
         });
       },
       /**
-       * Log in, without sync: only the pass parked on this device can come back. Lessons finished
-       * since (as a guest) are kept too. False when `code` is not that pass.
+       * Log in, without sync: only the pass parked on this device can come back. This device's
+       * lessons are kept too, as when restoring from the server. A pass the child was logged in to
+       * is parked in its place, so its code still works here. False when `code` is not that pass.
        */
       restoreParkedPass(code: string): boolean {
         const parked = store.parkedPass();
@@ -165,7 +166,9 @@ export function withProgress() {
           codeOnServer: false,
           finishedIds: [...new Set([...parked.finishedIds, ...s.finishedIds])],
           lastLessonId: s.lastLessonId ?? parked.lastLessonId,
-          parkedPass: null,
+          parkedPass: s.resumeCode
+            ? { resumeCode: s.resumeCode, finishedIds: s.finishedIds, lastLessonId: s.lastLessonId }
+            : null,
         }));
         return true;
       },

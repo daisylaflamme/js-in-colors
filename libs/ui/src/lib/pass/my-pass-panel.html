@@ -58,11 +58,11 @@
     <button type="button" class="secondary" (click)="doneRequested.emit()">Done</button>
   }
   @case ('confirm-logout') {
-    <h2 class="title">
+    <h2 class="title" [id]="logoutTitleId">
       Log out of <span class="code">{{ code() }}</span
       >?
     </h2>
-    <p class="lead">
+    <p class="lead" [id]="logoutLeadId">
       @if (synced()) {
         Your progress stays saved in your pass.
       } @else {
@@ -71,7 +71,13 @@
       To come back, log in with your code: <span class="code">{{ code() }}</span
       >.
     </p>
-    <div class="choices">
+    <!-- Focus lands on "Stay logged in": the group gives it the question and the code to come back with. -->
+    <div
+      class="choices"
+      role="group"
+      [attr.aria-labelledby]="logoutTitleId"
+      [attr.aria-describedby]="logoutLeadId"
+    >
       <button type="button" class="secondary" #focusTarget (click)="logoutCancelled.emit()">
         Stay logged in
       </button>

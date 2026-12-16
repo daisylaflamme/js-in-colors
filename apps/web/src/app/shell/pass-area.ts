@@ -72,7 +72,7 @@ import { SpeechService } from './speech.service';
       [dialogId]="flyoutId"
       [open]="flyoutOpen()"
       [tab]="tab()"
-      [returnFocusTo]="chipElement()"
+      [returnFocusTo]="flyoutTrigger() ?? chipElement()"
       (tabChanged)="tab.set($event)"
       (closed)="flyoutOpen.set(false)"
     >
@@ -147,6 +147,8 @@ export class PassArea {
   protected readonly chipElement = computed(() => this.chip().nativeElement as HTMLElement);
 
   protected readonly flyoutOpen = signal(false);
+  /** What opened the flyout, when it was not the chip (Home's "Save my progress"); focus goes back there. */
+  protected readonly flyoutTrigger = signal<HTMLElement | null>(null);
   protected readonly tab = signal<PassFlyoutTab>('pass');
   protected readonly pictureState = signal<PassPictureState>('idle');
 
@@ -189,8 +191,12 @@ export class PassArea {
   /** Counts tries, so a slow answer to an earlier one (the dialog was closed meanwhile) is ignored. */
   private restoreTry = 0;
 
-  /** Opens the flyout on the My Pass tab (the chip, and Home's "Save my progress"). */
-  openFlyout(): void {
+  /**
+   * Opens the flyout on the My Pass tab (the chip, and Home's "Save my progress"). Focus goes back
+   * to `trigger` when it closes, or to the chip when there is none.
+   */
+  openFlyout(trigger: HTMLElement | null = null): void {
+    this.flyoutTrigger.set(trigger);
     this.pictureState.set('idle');
     this.saveProblem.set('');
     this.notice.set('');
@@ -208,6 +214,8 @@ export class PassArea {
     const result = await this.account.create();
     this.saving.set(false);
     if (result === 'created') {
+      // Home's "Save my progress" goes away once the child has a pass: focus goes back to the chip.
+      this.flyoutTrigger.set(null);
       this.pictureState.set('idle');
       this.step.set('new');
     } else {

@@ -1,5 +1,5 @@
 import { DOCUMENT, isPlatformServer } from '@angular/common';
-import { DestroyRef, inject, Injectable, Injector, PLATFORM_ID, signal } from '@angular/core';
+import { DestroyRef, inject, Injectable, Injector, PLATFORM_ID, type Provider, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { SyncedProgress, SyncedSettings } from '@jic/shared';
 import { watchState } from '@ngrx/signals';
@@ -31,6 +31,7 @@ import {
   SyncUnknownCodeError,
 } from '../progress/progress-sync';
 import { selectSettingsState, type SettingsState } from '../settings/settings.feature';
+import { type CreatePassResult, PASS_CLAIM } from './pass-claim';
 
 /** Wait this long after the last change before saving, so a burst of changes is one request. */
 export const SYNC_DEBOUNCE_MS = 1_000;
@@ -38,9 +39,6 @@ export const SYNC_DEBOUNCE_MS = 1_000;
 export const SYNC_RETRY_MS = 2_000;
 
 export type { SyncState };
-
-/** What "Save my progress" gave: a new pass, or why there is none yet. */
-export type CreatePassResult = 'created' | 'resting' | 'offline';
 
 /** What decides whether there is something new to send. */
 type Snapshot = SyncedProgress & { readonly resumeCode: string };
@@ -201,4 +199,15 @@ export class ProgressAutosave {
       return false;
     }
   }
+}
+
+/** "Save my progress" claims through autosave (provideProgressSync() and the sync tests). */
+export function providePassClaim(): Provider {
+  return {
+    provide: PASS_CLAIM,
+    useFactory: () => {
+      const autosave = inject(ProgressAutosave);
+      return () => autosave.createPass();
+    },
+  };
 }
